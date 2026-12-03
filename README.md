@@ -114,12 +114,32 @@ Then open **http://127.0.0.1:8000**.
 
 ---
 
-## Optional Environment Variables
+## Configuration (`.env`)
+
+YTDown automatically loads a `.env` file from the project root (or `backend/.env`) on startup. Copy the template to get started:
+
+```powershell
+Copy-Item .env.example .env
+```
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
 | `YTDOWN_OUTPUT_DIR` | Custom directory where downloaded media files are saved. | `~/Downloads/YTDown` |
-| `YTDOWN_COOKIES_FILE` | Path to a Netscape-format `cookies.txt` file if YouTube prompts for sign-in verification on your network. | *(unset)* |
+| `YTDOWN_COOKIES_FILE` | Path to a Netscape-format `cookies.txt` file if YouTube prompts for sign-in verification on your network (supports absolute paths, `~`, or paths relative to the project root). | *(unset)* |
+
+### Using YouTube Cookies (`cookies.txt`)
+
+If YouTube requests sign-in verification from your network:
+
+1. Export your YouTube session in **Netscape format** (`cookies.txt`) from a fresh Incognito/Private window (see the official [yt-dlp guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)) and close the private window right afterward.
+2. Save `cookies.txt` outside the repository (e.g., `C:\Users\<YourName>\.ytdown\cookies.txt`).
+3. Set it in your `.env` file using single quotes on Windows so backslashes and spaces are preserved:
+
+```dotenv
+YTDOWN_COOKIES_FILE='C:\Users\<YourName>\.ytdown\cookies.txt'
+```
+
+> **Security:** Both `.env` and `*cookies*.txt` are listed in `.gitignore`. Never commit or share your cookies file.
 
 ---
 
@@ -169,3 +189,4 @@ Created by **Janindu Malshan**
 ## License
 
 Licensed under the [MIT License](LICENSE).
+
