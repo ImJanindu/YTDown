@@ -17,7 +17,6 @@
 - [Overview & Design Philosophy](#overview--design-philosophy)
 - [Features](#features)
 - [Supported URL Matrix](#supported-url-matrix)
-- [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
 - [Complete Project Structure](#complete-project-structure)
 - [Quick Start](#quick-start)
@@ -62,27 +61,6 @@
 | **Video Inside Playlist** | `youtube.com/watch?v=...&list=PL...` | `video` *(with 1-click Full Playlist switch)* | Video (`MP4`) |
 | **YouTube Music Song** | `music.youtube.com/watch?v=...` | `music` | Audio (`MP3`) |
 | **YT Music Playlist / Album** | `music.youtube.com/playlist?list=...`, `music.youtube.com/browse/...` | `music_playlist` | Audio (`MP3`) |
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    UI["React 19 + Tailwind v4 Glass UI"]
-    API["FastAPI Backend"]
-    Det["URL Classifier"]
-    Ana["yt-dlp + EJS Analyzer"]
-    Mgr["Async Download Manager"]
-    FF["FFmpeg 9+ (MP4 Mux / MP3 + Artwork)"]
-    Disk["~/Downloads/YTDown"]
-
-    UI -->|"POST /api/analyze"| API
-    API --> Det --> Ana
-    UI -->|"POST /api/downloads"| API
-    API --> Mgr --> FF --> Disk
-    Mgr -->|"SSE (/events): %, bytes, speed, ETA, i/N"| API --> UI
-```
 
 ---
 
