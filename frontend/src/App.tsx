@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { AboutModal } from './components/AboutModal';
 import { AmbientBackground } from './components/AmbientBackground';
 import { DownloadProgressCard } from './components/DownloadProgressCard';
+import { InfoModal } from './components/InfoModal';
 import { MediaPreviewCard } from './components/MediaPreviewCard';
 import { Navbar } from './components/Navbar';
 import { UrlInputCard } from './components/UrlInputCard';
 import {
   analyzeMediaUrl,
   cancelDownloadJob,
+  fetchSystemInfo,
   openDownloadFolder,
   startDownloadJob,
   subscribeDownloadEvents,
@@ -16,6 +19,7 @@ import type {
   AnalyzeScope,
   DownloadProgressEvent,
   FormatMode,
+  SystemInfo,
 } from './types/media';
 
 function pickDefaultQuality(result: AnalyzeResponse, mode: FormatMode): string {
@@ -40,9 +44,17 @@ export default function App() {
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [progress, setProgress] = useState<DownloadProgressEvent | null>(null);
 
+  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    fetchSystemInfo()
+      .then(setSystemInfo)
+      .catch(() => undefined);
+
     return () => {
       unsubscribeRef.current?.();
     };
@@ -214,8 +226,8 @@ export default function App() {
     <div className="relative flex min-h-screen flex-col">
       <AmbientBackground />
       <Navbar
-        onOpenInfo={() => undefined}
-        onOpenAbout={() => undefined}
+        onOpenInfo={() => setShowInfo(true)}
+        onOpenAbout={() => setShowAbout(true)}
         onResetHome={handleReset}
       />
 
@@ -267,6 +279,22 @@ export default function App() {
           </>
         )}
       </main>
+
+      <footer className="pb-6 pt-2 text-center text-xs text-slate-500">
+        <button
+          type="button"
+          onClick={() => setShowAbout(true)}
+          className="transition-colors hover:text-slate-300"
+        >
+          YTDown v{systemInfo?.version ?? '1.0.0'} • Crafted by{' '}
+          <span className="text-slate-400">
+            {systemInfo?.developer.name ?? 'Janindu Malshan'}
+          </span>
+        </button>
+      </footer>
+
+      <AboutModal open={showAbout} onClose={() => setShowAbout(false)} systemInfo={systemInfo} />
+      <InfoModal open={showInfo} onClose={() => setShowInfo(false)} />
     </div>
   );
 }
