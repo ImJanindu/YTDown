@@ -47,13 +47,13 @@ export function UrlInputCard({
     <section className="mx-auto w-full max-w-2xl">
       {!compact && (
         <div className="mb-8 text-center animate-glass-reveal">
-          <h1 className="font-display bg-gradient-to-b from-white via-white to-slate-300/80 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-5xl">
+          <h1 className="font-display bg-gradient-to-b from-white via-white to-slate-300/80 bg-clip-text pb-1 text-3xl font-bold leading-[1.2] tracking-tight text-transparent sm:text-5xl sm:leading-[1.18]">
             Download YouTube,
-            <span className="block bg-gradient-to-r from-rose-400 via-pink-300 to-violet-300 bg-clip-text text-transparent">
+            <span className="block bg-gradient-to-r from-rose-400 via-pink-300 to-violet-300 bg-clip-text pb-1.5 leading-[1.22] text-transparent">
               beautifully simplified.
             </span>
           </h1>
-          <p className="mx-auto mt-3.5 max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">
             Paste any YouTube video, playlist, or YouTube Music link to automatically detect
             available qualities.
           </p>
