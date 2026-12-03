@@ -8,7 +8,7 @@ from typing import Any
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
-from app.config import build_common_ytdlp_opts, format_ytdlp_error
+from app.config import build_common_ytdlp_opts, sanitize_and_log_error
 from app.schemas.media import (
     AnalyzeResponse,
     AnalyzeScope,
@@ -216,9 +216,21 @@ def _analyze_sync(detected: DetectedURL) -> AnalyzeResponse:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(detected.normalized_url, download=False)
     except DownloadError as exc:
-        raise MediaAnalysisError(format_ytdlp_error(exc)) from exc
+        raise MediaAnalysisError(
+            sanitize_and_log_error(
+                exc,
+                context=f"Media analysis failed for {detected.normalized_url}",
+                fallback="Unable to load this YouTube link. Please verify the URL and try again.",
+            )
+        ) from exc
     except Exception as exc:
-        raise MediaAnalysisError(format_ytdlp_error(exc)) from exc
+        raise MediaAnalysisError(
+            sanitize_and_log_error(
+                exc,
+                context=f"Unexpected analysis error for {detected.normalized_url}",
+                fallback="Unable to analyze this YouTube link right now. Please try again.",
+            )
+        ) from exc
 
     if not info:
         raise MediaAnalysisError(

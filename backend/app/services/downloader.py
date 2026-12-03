@@ -22,7 +22,7 @@ from app.config import (
     build_common_ytdlp_opts,
     ensure_download_dir,
     find_ffmpeg_dir,
-    format_ytdlp_error,
+    sanitize_and_log_error,
 )
 from app.schemas.media import DownloadProgressEvent, DownloadRequest, SkippedItem
 from app.services.url_detector import detect_youtube_url
@@ -601,7 +601,11 @@ class DownloadManager:
             )
         except Exception as exc:
             self._cleanup_part_files(Path(job.latest_event.output_dir or output_dir))
-            message = format_ytdlp_error(exc)
+            message = sanitize_and_log_error(
+                exc,
+                context=f"Download job {job.job_id} failed ({normalized_url})",
+                fallback="Download could not be completed. Check the terminal logs for details.",
+            )
             self._publish(
                 job,
                 job.latest_event.model_copy(
@@ -714,11 +718,16 @@ class DownloadManager:
                 raise
             except (DownloadError, Exception) as exc:
                 failed_count += 1
+                short_reason = sanitize_and_log_error(
+                    exc,
+                    context=f"Skipped playlist item #{idx} '{item_title}' ({item_url})",
+                    fallback="Unavailable item",
+                )
                 skipped_items.append(
                     SkippedItem(
                         index=idx,
                         title=item_title,
-                        reason=str(exc).splitlines()[0][:140] or "Unavailable item",
+                        reason=short_reason,
                     )
                 )
 

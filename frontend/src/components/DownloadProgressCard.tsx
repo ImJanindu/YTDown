@@ -265,6 +265,7 @@ export function DownloadProgressCard({
             {progress.skipped_items.slice(0, 4).map((item) => (
               <li key={item.index} className="truncate">
                 #{item.index} {item.title}
+                {item.reason ? ` — ${item.reason}` : ''}
               </li>
             ))}
             {progress.skipped_items.length > 4 && (

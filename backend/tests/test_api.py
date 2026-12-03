@@ -11,7 +11,14 @@ import pytest
 from fastapi.testclient import TestClient
 from yt_dlp.utils import DownloadError
 
-from app.config import find_ffmpeg_dir, find_js_runtimes, format_ytdlp_error, get_cookies_file
+from app.config import (
+    find_ffmpeg_dir,
+    find_js_runtimes,
+    format_ytdlp_error,
+    get_cookies_file,
+    logger as ytdown_logger,
+    sanitize_and_log_error,
+)
 from app.main import app
 from app.services import analyzer, downloader
 from app.services.analyzer import _build_audio_options, _extract_video_qualities
@@ -116,11 +123,63 @@ def test_format_ytdlp_error_messages() -> None:
     assert "cookies.txt" in format_ytdlp_error(
         Exception("ERROR: [youtube] xyz: Sign in to confirm you're not a bot.")
     )
-    ansi_msg = format_ytdlp_error(Exception("\x1b[0;31mERROR:\x1b[0m [youtube] Something failed"))
-    assert "\x1b" not in ansi_msg
-    assert ansi_msg == "[youtube] Something failed"
     assert "private" in format_ytdlp_error(Exception("Private video")).lower()
     assert "unavailable" in format_ytdlp_error(Exception("Video unavailable")).lower()
+    assert "region-locked" in format_ytdlp_error(
+        Exception("The uploader has not made this video available in your country")
+    ).lower()
+    assert "playable media streams" in format_ytdlp_error(
+        Exception("\x1b[0;31mERROR:\x1b[0m [youtube] id: Requested format is not available. Use --list-formats")
+    ).lower()
+    assert "timed out" in format_ytdlp_error(
+        Exception("urlopen error _ssl.c:1011: The handshake operation timed out")
+    ).lower()
+
+
+def test_unknown_verbose_errors_are_sanitized_for_ui_and_logged_in_full() -> None:
+    import logging
+
+    records: list[logging.LogRecord] = []
+
+    class CaptureHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
+
+    handler = CaptureHandler()
+    ytdown_logger.addHandler(handler)
+    try:
+        verbose_exc = RuntimeError(
+            "\x1b[0;31mERROR:\x1b[0m [youtube:tab] PL123: Internal extractor trace "
+            "--some-internal-cli-flag https://internal.example/stacktrace " + ("X" * 300)
+        )
+        ui_msg = sanitize_and_log_error(
+            verbose_exc,
+            context="Analyze failed",
+            fallback="Unable to load this YouTube link. Please verify the URL and try again.",
+        )
+    finally:
+        ytdown_logger.removeHandler(handler)
+
+    # UI gets a concise, clean, human-readable message without raw flags/URLs/ANSI codes
+    assert ui_msg == "Unable to load this YouTube link. Please verify the URL and try again."
+    assert "\x1b" not in ui_msg
+    assert "--some-internal-cli-flag" not in ui_msg
+    assert len(ui_msg) < 120
+
+    # Terminal logger receives the full unfiltered diagnostic error and exc_info
+    assert len(records) == 1
+    logged_text = records[0].getMessage()
+    assert "--some-internal-cli-flag" in logged_text
+    assert ("X" * 300) in logged_text
+    assert records[0].exc_info is not None
+
+
+def test_validation_error_returns_clean_sanitized_message() -> None:
+    response = client.post("/api/analyze", json={"url": "x"})
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert "Invalid request" in detail
 
 
 def test_get_cookies_file_resolves_existing_and_ignores_missing(
