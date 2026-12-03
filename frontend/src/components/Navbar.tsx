@@ -51,3 +51,4 @@ export function Navbar({ onOpenInfo, onOpenAbout, onResetHome }: NavbarProps) {
     </header>
   );
 }
+

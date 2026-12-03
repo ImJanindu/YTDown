@@ -122,3 +122,4 @@ export interface DownloadProgressEvent {
   skipped_items: SkippedItem[];
   error_message: string | null;
 }
+

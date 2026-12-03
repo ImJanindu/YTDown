@@ -115,3 +115,4 @@ export async function openDownloadFolder(jobId: string): Promise<void> {
 export function getCompletedFileUrl(jobId: string): string {
   return `/api/downloads/${encodeURIComponent(jobId)}/file`;
 }
+

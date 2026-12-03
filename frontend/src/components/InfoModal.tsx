@@ -119,3 +119,4 @@ export function InfoModal({ open, onClose }: InfoModalProps) {
     </div>
   );
 }
+

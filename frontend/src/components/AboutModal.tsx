@@ -183,3 +183,4 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
     </div>
   );
 }
+

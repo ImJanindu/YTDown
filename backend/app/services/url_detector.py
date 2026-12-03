@@ -148,3 +148,4 @@ def detect_youtube_url(raw_url: str, scope: AnalyzeScope = "auto") -> DetectedUR
         single_url=single_url,
         playlist_url=playlist_url,
     )
+

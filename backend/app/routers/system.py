@@ -33,3 +33,4 @@ async def get_system_info() -> SystemInfoResponse:
         ffmpeg_dir=ffmpeg_dir,
         download_dir=str(DEFAULT_DOWNLOAD_DIR),
     )
+

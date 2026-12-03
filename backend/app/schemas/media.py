@@ -138,3 +138,4 @@ class DownloadProgressEvent(BaseModel):
     failed_count: int = 0
     skipped_items: list[SkippedItem] = Field(default_factory=list)
     error_message: str | None = None
+
