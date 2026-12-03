@@ -8,7 +8,7 @@ from typing import Any
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
-from app.config import find_ffmpeg_dir
+from app.config import build_common_ytdlp_opts, format_ytdlp_error
 from app.schemas.media import (
     AnalyzeResponse,
     AnalyzeScope,
@@ -199,32 +199,26 @@ def _build_playlist_video_options(total_duration: int | None) -> list[VideoQuali
 
 
 def _analyze_sync(detected: DetectedURL) -> AnalyzeResponse:
-    ffmpeg_dir = find_ffmpeg_dir()
     ydl_opts: dict[str, Any] = {
-        "quiet": True,
-        "no_warnings": True,
+        **build_common_ytdlp_opts(),
         "skip_download": True,
-        "ignoreerrors": True,
-        "socket_timeout": 20,
     }
-    if ffmpeg_dir:
-        ydl_opts["ffmpeg_location"] = ffmpeg_dir
 
     if detected.is_playlist:
         ydl_opts["extract_flat"] = "in_playlist"
         ydl_opts["noplaylist"] = False
+        ydl_opts["ignoreerrors"] = True
     else:
         ydl_opts["noplaylist"] = True
+        ydl_opts["ignoreerrors"] = False
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(detected.normalized_url, download=False)
     except DownloadError as exc:
-        raise MediaAnalysisError(
-            "Unable to load this YouTube link. It may be private, deleted, or region-restricted."
-        ) from exc
+        raise MediaAnalysisError(format_ytdlp_error(exc)) from exc
     except Exception as exc:
-        raise MediaAnalysisError(f"Failed to analyze URL: {exc}") from exc
+        raise MediaAnalysisError(format_ytdlp_error(exc)) from exc
 
     if not info:
         raise MediaAnalysisError(
@@ -343,3 +337,4 @@ async def analyze_url(raw_url: str, scope: AnalyzeScope = "auto") -> AnalyzeResp
     """Validate and inspect a YouTube or YouTube Music URL asynchronously."""
     detected = detect_youtube_url(raw_url, scope=scope)
     return await asyncio.to_thread(_analyze_sync, detected)
+

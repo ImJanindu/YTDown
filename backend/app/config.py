@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
+from typing import Any
 
 APP_NAME = "YTDown"
 APP_VERSION = "1.0.0"
@@ -65,3 +66,62 @@ def find_ffmpeg_dir() -> str | None:
             return str(candidate.resolve().parent)
 
     return None
+
+
+def find_js_runtimes() -> dict[str, dict[str, str]]:
+    """Detect installed JS runtimes (Deno or Node.js) for yt-dlp YouTube player extraction."""
+    runtimes: dict[str, dict[str, str]] = {}
+    for runtime in ("deno", "node"):
+        path = shutil.which(runtime)
+        if path:
+            runtimes[runtime] = {"path": path}
+    return runtimes
+
+
+def get_cookies_file() -> str | None:
+    """Return an optional user-configured Netscape cookies.txt file path if present."""
+    raw = os.environ.get("YTDOWN_COOKIES_FILE", "").strip()
+    if raw and Path(raw).is_file():
+        return str(Path(raw).resolve())
+    return None
+
+
+def build_common_ytdlp_opts() -> dict[str, Any]:
+    """Return shared yt-dlp options for FFmpeg, JS runtime, and optional user cookies."""
+    opts: dict[str, Any] = {
+        "quiet": True,
+        "no_warnings": True,
+        "socket_timeout": 25,
+    }
+    ffmpeg_dir = find_ffmpeg_dir()
+    if ffmpeg_dir:
+        opts["ffmpeg_location"] = ffmpeg_dir
+
+    js_runtimes = find_js_runtimes()
+    if js_runtimes:
+        opts["js_runtimes"] = js_runtimes
+
+    cookies_file = get_cookies_file()
+    if cookies_file:
+        opts["cookiefile"] = cookies_file
+
+    return opts
+
+
+def format_ytdlp_error(exc: Exception) -> str:
+    """Convert raw yt-dlp errors into clear, actionable messages for the UI."""
+    raw = str(exc).strip()
+    lowered = raw.lower()
+    if "sign in to confirm" in lowered or "not a bot" in lowered:
+        return (
+            "YouTube requested sign-in verification from this network. "
+            "Set YTDOWN_COOKIES_FILE to an exported Netscape cookies.txt file to authenticate."
+        )
+    if "private video" in lowered:
+        return "This video is private and cannot be accessed."
+    if "video unavailable" in lowered:
+        return "This video is unavailable, deleted, or region-restricted."
+    if "age-restricted" in lowered or "sign in to confirm your age" in lowered:
+        return "This media is age-restricted and requires signed-in cookies (YTDOWN_COOKIES_FILE)."
+    cleaned = raw.removeprefix("ERROR:").strip()
+    return cleaned or "Unable to load this YouTube link. Please verify the URL and try again."

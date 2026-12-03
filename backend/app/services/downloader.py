@@ -17,7 +17,13 @@ from typing import Any, AsyncGenerator
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
-from app.config import DEFAULT_DOWNLOAD_DIR, ensure_download_dir, find_ffmpeg_dir
+from app.config import (
+    DEFAULT_DOWNLOAD_DIR,
+    build_common_ytdlp_opts,
+    ensure_download_dir,
+    find_ffmpeg_dir,
+    format_ytdlp_error,
+)
 from app.schemas.media import DownloadProgressEvent, DownloadRequest, SkippedItem
 from app.services.url_detector import detect_youtube_url
 
@@ -204,14 +210,12 @@ class DownloadManager:
         postprocessor_hook: Any,
     ) -> dict[str, Any]:
         opts: dict[str, Any] = {
+            **build_common_ytdlp_opts(),
             "outtmpl": output_template,
             "noplaylist": True,
-            "quiet": True,
-            "no_warnings": True,
             "noprogress": True,
             "retries": 3,
             "fragment_retries": 3,
-            "socket_timeout": 25,
             "windowsfilenames": True,
             "progress_hooks": [progress_hook],
             "postprocessor_hooks": [postprocessor_hook],
@@ -589,7 +593,7 @@ class DownloadManager:
             )
         except Exception as exc:
             self._cleanup_part_files(Path(job.latest_event.output_dir or output_dir))
-            message = str(exc).strip() or "An unexpected error occurred during download."
+            message = format_ytdlp_error(exc)
             self._publish(
                 job,
                 job.latest_event.model_copy(
@@ -623,11 +627,9 @@ class DownloadManager:
         )
 
         flat_opts: dict[str, Any] = {
-            "quiet": True,
-            "no_warnings": True,
+            **build_common_ytdlp_opts(),
             "extract_flat": "in_playlist",
             "ignoreerrors": True,
-            "socket_timeout": 20,
         }
         with yt_dlp.YoutubeDL(flat_opts) as ydl:
             info = ydl.extract_info(normalized_url, download=False)
@@ -780,3 +782,4 @@ class DownloadManager:
 
 
 download_manager = DownloadManager()
+
