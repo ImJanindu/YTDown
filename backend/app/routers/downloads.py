@@ -41,8 +41,10 @@ async def stream_download_events(job_id: str) -> StreamingResponse:
         raise HTTPException(status_code=404, detail="Download job not found.")
 
     async def event_generator() -> AsyncGenerator[str, None]:
+        loop = asyncio.get_running_loop()
         queue: asyncio.Queue[DownloadProgressEvent | None] = asyncio.Queue()
-        job.subscribers.append(queue)
+        subscriber = (loop, queue)
+        job.subscribers.append(subscriber)
         try:
             yield f"data: {job.latest_event.model_dump_json()}\n\n"
             if job.done:
@@ -52,6 +54,9 @@ async def stream_download_events(job_id: str) -> StreamingResponse:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=15.0)
                 except asyncio.TimeoutError:
+                    if job.done:
+                        yield f"data: {job.latest_event.model_dump_json()}\n\n"
+                        break
                     yield ": keepalive\n\n"
                     continue
 
@@ -59,8 +64,8 @@ async def stream_download_events(job_id: str) -> StreamingResponse:
                     break
                 yield f"data: {event.model_dump_json()}\n\n"
         finally:
-            if queue in job.subscribers:
-                job.subscribers.remove(queue)
+            if subscriber in job.subscribers:
+                job.subscribers.remove(subscriber)
 
     return StreamingResponse(
         event_generator(),
@@ -109,3 +114,4 @@ async def open_download_folder(job_id: str) -> dict[str, str]:
         return {"opened": opened_path}
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+

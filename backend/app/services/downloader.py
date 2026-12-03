@@ -51,7 +51,9 @@ class DownloadJob:
     request: DownloadRequest
     latest_event: DownloadProgressEvent
     cancel_event: threading.Event = field(default_factory=threading.Event)
-    subscribers: list[asyncio.Queue[DownloadProgressEvent | None]] = field(default_factory=list)
+    subscribers: list[
+        tuple[asyncio.AbstractEventLoop, asyncio.Queue[DownloadProgressEvent | None]]
+    ] = field(default_factory=list)
     done: bool = False
     created_at: float = field(default_factory=time.time)
 
@@ -61,7 +63,6 @@ class DownloadManager:
 
     def __init__(self) -> None:
         self._jobs: dict[str, DownloadJob] = {}
-        self._loop: asyncio.AbstractEventLoop | None = None
 
     def get_job(self, job_id: str) -> DownloadJob | None:
         return self._jobs.get(job_id)
@@ -71,18 +72,23 @@ class DownloadManager:
         if mark_done:
             job.done = True
 
-        loop = self._loop
-        if loop and loop.is_running():
-            def _dispatch() -> None:
-                for queue in list(job.subscribers):
-                    queue.put_nowait(event)
-                    if mark_done:
-                        queue.put_nowait(None)
+        for loop, queue in list(job.subscribers):
+            if loop.is_running():
+                def _dispatch(
+                    q: asyncio.Queue[DownloadProgressEvent | None] = queue,
+                    ev: DownloadProgressEvent = event,
+                    finished: bool = mark_done,
+                ) -> None:
+                    q.put_nowait(ev)
+                    if finished:
+                        q.put_nowait(None)
 
-            loop.call_soon_threadsafe(_dispatch)
+                try:
+                    loop.call_soon_threadsafe(_dispatch)
+                except RuntimeError:
+                    pass
 
     def start_download(self, req: DownloadRequest) -> str:
-        self._loop = asyncio.get_running_loop()
         detected = detect_youtube_url(
             req.url,
             scope="playlist" if req.is_playlist else "single",
@@ -138,8 +144,10 @@ class DownloadManager:
         if not job:
             return
 
+        loop = asyncio.get_running_loop()
         queue: asyncio.Queue[DownloadProgressEvent | None] = asyncio.Queue()
-        job.subscribers.append(queue)
+        subscriber = (loop, queue)
+        job.subscribers.append(subscriber)
         try:
             # Always send current snapshot immediately upon connecting
             yield job.latest_event
@@ -152,8 +160,8 @@ class DownloadManager:
                     break
                 yield event
         finally:
-            if queue in job.subscribers:
-                job.subscribers.remove(queue)
+            if subscriber in job.subscribers:
+                job.subscribers.remove(subscriber)
 
     def open_job_folder(self, job_id: str) -> str:
         job = self._jobs.get(job_id)
