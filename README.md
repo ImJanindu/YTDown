@@ -23,7 +23,6 @@
 - [Quick Start](#quick-start)
 - [Configuration (`.env` & `cookies.txt`)](#configuration-env--cookiestxt)
 - [API Reference](#api-reference)
-- [Testing & Quality Checks](#testing--quality-checks)
 - [Troubleshooting & Maintenance](#troubleshooting--maintenance)
 - [Developer](#developer)
 - [License](#license)
@@ -94,7 +93,6 @@ flowchart LR
 | **Frontend** | React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4, Lucide React Icons |
 | **Backend** | Python 3.11+ (tested on 3.13), FastAPI, Uvicorn, Pydantic v2, `python-dotenv` |
 | **Media Engine** | `yt-dlp[default]` (`yt-dlp-ejs`, `mutagen`), `FFmpeg` & `FFprobe`, `Node.js` JS runtime |
-| **Testing** | `pytest`, `httpx` / FastAPI `TestClient`, TypeScript `tsc -b` |
 
 ---
 
@@ -110,27 +108,24 @@ YTDown/
 ├── start.ps1                                # One-command Windows dev launcher (FastAPI + Vite)
 │
 ├── backend/                                 # Python FastAPI media analysis & download service
-│   ├── requirements.txt                     # Python dependencies (FastAPI, yt-dlp[default], pytest)
-│   ├── app/
-│   │   ├── __init__.py                      # Backend application package marker
-│   │   ├── main.py                          # FastAPI entry point, CORS setup, and SPA static mount
-│   │   ├── config.py                        # App/developer metadata, .env loader, FFmpeg & JS detection
-│   │   ├── routers/
-│   │   │   ├── __init__.py                  # API routers package marker
-│   │   │   ├── system.py                    # GET /api/system/info (version, developer, runtime status)
-│   │   │   ├── analyze.py                   # POST /api/analyze (URL detection & format extraction)
-│   │   │   └── downloads.py                 # /api/downloads/* (start, SSE stream, cancel, file, folder)
-│   │   ├── schemas/
-│   │   │   ├── __init__.py                  # Pydantic schemas package marker
-│   │   │   └── media.py                     # Request, response, playlist entry, and SSE event models
-│   │   └── services/
-│   │       ├── __init__.py                  # Core services package marker
-│   │       ├── url_detector.py              # YouTube & YouTube Music URL validator and classifier
-│   │       ├── analyzer.py                  # Async yt-dlp metadata, resolution, and size estimator
-│   │       └── downloader.py                # Threaded yt-dlp worker, SSE broadcaster & playlist queue
-│   └── tests/
-│       ├── test_api.py                      # API contract, FFmpeg/runtime, and SSE integration tests
-│       └── test_url_detector.py             # Parametrized URL classification & validation unit tests
+│   ├── requirements.txt                     # Python dependencies (FastAPI, Uvicorn, yt-dlp[default])
+│   └── app/
+│       ├── __init__.py                      # Backend application package marker
+│       ├── main.py                          # FastAPI entry point, CORS setup, and SPA static mount
+│       ├── config.py                        # App/developer metadata, .env loader, FFmpeg & JS detection
+│       ├── routers/
+│       │   ├── __init__.py                  # API routers package marker
+│       │   ├── system.py                    # GET /api/system/info (version, developer, runtime status)
+│       │   ├── analyze.py                   # POST /api/analyze (URL detection & format extraction)
+│       │   └── downloads.py                 # /api/downloads/* (start, SSE stream, cancel, file, folder)
+│       ├── schemas/
+│       │   ├── __init__.py                  # Pydantic schemas package marker
+│       │   └── media.py                     # Request, response, playlist entry, and SSE event models
+│       └── services/
+│           ├── __init__.py                  # Core services package marker
+│           ├── url_detector.py              # YouTube & YouTube Music URL validator and classifier
+│           ├── analyzer.py                  # Async yt-dlp metadata, resolution, and size estimator
+│           └── downloader.py                # Threaded yt-dlp worker, SSE broadcaster & playlist queue
 │
 └── frontend/                                # Minimalist glassmorphic React 19 + TypeScript SPA
     ├── index.html                           # HTML shell, custom SVG favicon, and Google Fonts
@@ -285,25 +280,6 @@ When the backend is running, interactive OpenAPI / Swagger documentation is avai
 | `POST` | `/api/downloads/{job_id}/cancel` | Signals cancellation to the active `yt-dlp` hook and cleans up partial `.part` / `.ytdl` files. |
 | `GET` | `/api/downloads/{job_id}/file` | Transfers a completed single file directly to the browser as an attachment. |
 | `POST` | `/api/downloads/{job_id}/open-folder` | Opens and highlights the saved file or playlist directory in the OS file explorer. |
-
----
-
-## Testing & Quality Checks
-
-**Run Backend Unit & Integration Tests (`pytest`):**
-
-```powershell
-cd backend
-$env:PYTHONPATH = "."
-.\.venv\Scripts\python.exe -m pytest -v
-```
-
-**Run Frontend TypeScript & Production Bundle Verification:**
-
-```powershell
-cd frontend
-npm run build
-```
 
 ---
 
