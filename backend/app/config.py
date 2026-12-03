@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -99,11 +100,15 @@ def get_cookies_file() -> str | None:
     return None
 
 
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+
 def build_common_ytdlp_opts() -> dict[str, Any]:
     """Return shared yt-dlp options for FFmpeg, JS runtime, and optional user cookies."""
     opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
+        "color": "no_color",
         "socket_timeout": 25,
     }
     ffmpeg_dir = find_ffmpeg_dir()
@@ -123,12 +128,17 @@ def build_common_ytdlp_opts() -> dict[str, Any]:
 
 def format_ytdlp_error(exc: Exception) -> str:
     """Convert raw yt-dlp errors into clear, actionable messages for the UI."""
-    raw = str(exc).strip()
+    raw = ANSI_ESCAPE_RE.sub("", str(exc)).strip()
     lowered = raw.lower()
     if "sign in to confirm" in lowered or "not a bot" in lowered:
         return (
             "YouTube requested sign-in verification from this network. "
             "Set YTDOWN_COOKIES_FILE in your .env file to an exported Netscape cookies.txt file."
+        )
+    if "requested format is not available" in lowered:
+        return (
+            "No playable stream formats were returned for this item. "
+            "Ensure yt-dlp[default] is installed and your cookies.txt (if set) is up to date."
         )
     if "private video" in lowered:
         return "This video is private and cannot be accessed."

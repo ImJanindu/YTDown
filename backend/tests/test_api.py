@@ -116,6 +116,9 @@ def test_format_ytdlp_error_messages() -> None:
     assert "cookies.txt" in format_ytdlp_error(
         Exception("ERROR: [youtube] xyz: Sign in to confirm you're not a bot.")
     )
+    ansi_msg = format_ytdlp_error(Exception("\x1b[0;31mERROR:\x1b[0m [youtube] Something failed"))
+    assert "\x1b" not in ansi_msg
+    assert ansi_msg == "[youtube] Something failed"
     assert "private" in format_ytdlp_error(Exception("Private video")).lower()
     assert "unavailable" in format_ytdlp_error(Exception("Video unavailable")).lower()
 
