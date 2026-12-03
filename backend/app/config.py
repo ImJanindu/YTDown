@@ -7,6 +7,12 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env", override=False)
+load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
+
 APP_NAME = "YTDown"
 APP_VERSION = "1.0.0"
 APP_DESCRIPTION = (
@@ -24,8 +30,9 @@ DEVELOPER_INFO = {
 }
 
 DEFAULT_DOWNLOAD_DIR = Path(
-    os.environ.get("YTDOWN_OUTPUT_DIR", str(Path.home() / "Downloads" / "YTDown"))
-)
+    os.environ.get("YTDOWN_OUTPUT_DIR", "").strip()
+    or str(Path.home() / "Downloads" / "YTDown")
+).expanduser()
 
 
 def ensure_download_dir(subdir: str | None = None) -> Path:
@@ -81,8 +88,14 @@ def find_js_runtimes() -> dict[str, dict[str, str]]:
 def get_cookies_file() -> str | None:
     """Return an optional user-configured Netscape cookies.txt file path if present."""
     raw = os.environ.get("YTDOWN_COOKIES_FILE", "").strip()
-    if raw and Path(raw).is_file():
-        return str(Path(raw).resolve())
+    if not raw:
+        return None
+
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        candidate = PROJECT_ROOT / candidate
+    if candidate.is_file():
+        return str(candidate.resolve())
     return None
 
 
@@ -115,7 +128,7 @@ def format_ytdlp_error(exc: Exception) -> str:
     if "sign in to confirm" in lowered or "not a bot" in lowered:
         return (
             "YouTube requested sign-in verification from this network. "
-            "Set YTDOWN_COOKIES_FILE to an exported Netscape cookies.txt file to authenticate."
+            "Set YTDOWN_COOKIES_FILE in your .env file to an exported Netscape cookies.txt file."
         )
     if "private video" in lowered:
         return "This video is private and cannot be accessed."

@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from yt_dlp.utils import DownloadError
 
-from app.config import find_ffmpeg_dir, find_js_runtimes, format_ytdlp_error
+from app.config import find_ffmpeg_dir, find_js_runtimes, format_ytdlp_error, get_cookies_file
 from app.main import app
 from app.services import analyzer, downloader
 from app.services.analyzer import _build_audio_options, _extract_video_qualities
@@ -118,6 +118,23 @@ def test_format_ytdlp_error_messages() -> None:
     )
     assert "private" in format_ytdlp_error(Exception("Private video")).lower()
     assert "unavailable" in format_ytdlp_error(Exception("Video unavailable")).lower()
+
+
+def test_get_cookies_file_resolves_existing_and_ignores_missing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cookie_file = tmp_path / "cookies.txt"
+    cookie_file.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+    monkeypatch.setenv("YTDOWN_COOKIES_FILE", str(cookie_file))
+    assert get_cookies_file() == str(cookie_file.resolve())
+
+    monkeypatch.setenv("YTDOWN_COOKIES_FILE", str(tmp_path / "does-not-exist.txt"))
+    assert get_cookies_file() is None
+
+    monkeypatch.delenv("YTDOWN_COOKIES_FILE", raising=False)
+    assert get_cookies_file() is None
 
 
 def test_analyze_youtube_music_playlist_integration(monkeypatch: pytest.MonkeyPatch) -> None:
