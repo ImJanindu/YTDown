@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import APP_DESCRIPTION, APP_NAME, APP_VERSION
-from app.routers import analyze, system
+from app.routers import analyze, downloads, system
 
 app = FastAPI(
     title=APP_NAME,
@@ -32,6 +32,7 @@ app.add_middleware(
 
 app.include_router(system.router)
 app.include_router(analyze.router)
+app.include_router(downloads.router)
 
 # Serve built frontend bundle when available (production / single-port mode)
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
