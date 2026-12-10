@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import shutil
@@ -26,14 +27,30 @@ PROJECT_ROOT = get_bundle_dir()
 load_dotenv(PROJECT_ROOT / ".env", override=False)
 load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 
-# Configure terminal logger for full diagnostic output
+BUILTIN_DEFAULT_DOWNLOAD_DIR = (Path.home() / "Downloads" / "YTDown").resolve()
+USER_DATA_DIR = (Path.home() / "YTDown").resolve()
+USER_CONFIG_FILE = USER_DATA_DIR / "config.json"
+USER_LOG_FILE = USER_DATA_DIR / "ytdown.log"
+
+# Configure terminal + rotating file logger (safe in --windowed PyInstaller builds where stderr is None)
 logger = logging.getLogger("ytdown")
 if not logger.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(
-        logging.Formatter("%(asctime)s | %(levelname)-7s | %(name)s | %(message)s", "%H:%M:%S")
+    _formatter = logging.Formatter(
+        "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s", "%Y-%m-%d %H:%M:%S"
     )
-    logger.addHandler(_handler)
+    if sys.stderr is not None:
+        _stream_handler = logging.StreamHandler(sys.stderr)
+        _stream_handler.setFormatter(_formatter)
+        logger.addHandler(_stream_handler)
+    try:
+        USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+        _file_handler = RotatingFileHandler(
+            USER_LOG_FILE, maxBytes=2_000_000, backupCount=2, encoding="utf-8"
+        )
+        _file_handler.setFormatter(_formatter)
+        logger.addHandler(_file_handler)
+    except OSError:
+        pass
 logger.setLevel(logging.INFO)
 logger.propagate = False
 
@@ -52,10 +69,6 @@ DEVELOPER_INFO = {
     "email": "janindumalshan123@gmail.com",
     "repository": "https://github.com/ImJanindu/YTDown",
 }
-
-BUILTIN_DEFAULT_DOWNLOAD_DIR = (Path.home() / "Downloads" / "YTDown").resolve()
-USER_DATA_DIR = (Path.home() / "YTDown").resolve()
-USER_CONFIG_FILE = USER_DATA_DIR / "config.json"
 
 _config_lock = threading.RLock()
 
