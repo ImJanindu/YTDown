@@ -75,3 +75,4 @@ async def browse_cookies_file() -> BrowseDialogResponse:
         return BrowseDialogResponse(path=selected)
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+

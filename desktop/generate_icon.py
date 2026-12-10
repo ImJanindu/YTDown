@@ -99,3 +99,4 @@ if __name__ == "__main__":
     target = Path(__file__).resolve().parent / "assets" / "ytdown.ico"
     create_ytdown_icon(target)
     print(f"Generated icon at {target}")
+

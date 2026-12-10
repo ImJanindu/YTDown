@@ -1,26 +1,29 @@
-# YTDown
+# YTDown — Windows Desktop Application
 
-> A sleek, minimalist glassmorphic web application for downloading **YouTube videos**, **Shorts**, **YouTube playlists**, **YouTube Music tracks**, and **YouTube Music playlists & albums**.
+> A sleek, minimalist glassmorphic **native Windows desktop application (`.exe`)** for downloading **YouTube videos**, **Shorts**, **YouTube playlists**, **YouTube Music tracks**, and **YouTube Music playlists & albums** — no browser tabs, no terminal windows, and no code required to run.
 
-[![Version](https://img.shields.io/badge/Version-1.0.0-e11d48)](https://github.com/ImJanindu/YTDown)
-[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Version](https://img.shields.io/badge/Version-1.0.0-e11d48)](https://github.com/ImJanindu/YTDown/tree/feature/windows-app)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?logo=windows&logoColor=white)](https://github.com/ImJanindu/YTDown/tree/feature/windows-app)
+[![WebView2](https://img.shields.io/badge/Shell-PyWebView%20%2B%20Edge%20WebView2-6366f1)](https://pywebview.flowrl.com/)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%2B%20yt--dlp-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/UI-React%2019%20%2B%20Tailwind%20v4-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-8b5cf6.svg)](LICENSE)
+
+> **Looking for the web / code-only source version without the Windows desktop app?**
+> Switch to the [**`main` branch**](https://github.com/ImJanindu/YTDown/tree/main) to view the lightweight web-only codebase (`React + FastAPI`) without PyWebView or `.exe` packaging.
 
 ---
 
 ## Table of Contents
 
-- [Overview & Design Philosophy](#overview--design-philosophy)
+- [Desktop Highlights](#desktop-highlights)
 - [Features](#features)
 - [Supported URL Matrix](#supported-url-matrix)
+- [Native Settings & Configuration](#native-settings--configuration)
 - [Tech Stack](#tech-stack)
 - [Complete Project Structure](#complete-project-structure)
-- [Quick Start](#quick-start)
-- [Configuration (`.env` & `cookies.txt`)](#configuration-env--cookiestxt)
+- [Building the Native Windows `.exe`](#building-the-native-windows-exe)
+- [Running from Source (Development)](#running-from-source-development)
 - [API Reference](#api-reference)
 - [Troubleshooting & Maintenance](#troubleshooting--maintenance)
 - [Developer](#developer)
@@ -28,26 +31,27 @@
 
 ---
 
-## Overview & Design Philosophy
+## Desktop Highlights
 
-**YTDown** is engineered around **minimalism and progressive disclosure**. Rather than overwhelming users with dense menus, format tables, and settings up front, the interface adapts dynamically in three focused stages:
-
-1. **Stage 1 — Clean Input**: Displays a floating frosted-glass navigation bar (`YTDown`, `Guide`, `About`) and a single centered URL input box.
-2. **Stage 2 — Auto-Detection & Quality Selection**: Automatically inspects the pasted URL, identifies whether it is a video, music track, or playlist, and reveals only the relevant video resolutions (`144p`–`4K`) or MP3 audio bitrates (`128`–`320 kbps`) with estimated file sizes.
-3. **Stage 3 — Live Progress & Completion**: Streams real-time Server-Sent Events (SSE) showing smooth progress bars, downloaded/total storage size, transfer speed, time remaining (ETA), and `Downloading 1 of N` playlist tracking.
+- **Standalone Native Windows Executable (`YTDown.exe`)** — Double-click to launch directly in a native Windows 10/11 window with a matching dark title bar, custom taskbar icon, and zero command-prompt window.
+- **Hardware-Accelerated Glassmorphic UI** — Powered by Windows' native **Microsoft Edge WebView2 (Chromium)** runtime so every frosted glass blur (`backdrop-filter`), ambient animation, and real-time progress bar runs smoothly at 60 fps.
+- **Zero Port Conflicts & Clean Exit** — Runs the embedded FastAPI backend in-process on an automatically allocated localhost port and shuts down cleanly the moment you close the window.
+- **Native Windows Explorer Pickers** — Open **Settings** directly inside the app to choose your **Download Folder** and **YouTube `cookies.txt` file** using standard Windows Explorer dialogs.
+- **Persistent User Settings & Logs** — Saves your configuration in `C:\Users\<YourUsername>\YTDown\config.json` and full diagnostic logs in `C:\Users\<YourUsername>\YTDown\ytdown.log` while keeping UI error banners concise and readable.
 
 ---
 
 ## Features
 
-- **Minimalist Glassmorphic UI** — Frosted translucent surfaces (`backdrop-filter`), subtle specular borders, ambient aurora lighting, and tabular monospace telemetry (`JetBrains Mono`) so live numbers never jitter.
-- **Intelligent Source Classification** — Distinguishes between standard YouTube and YouTube Music, single items and playlists, and offers a 1-click **Single / Full Playlist** toggle when pasting a watch link that carries `&list=`.
+- **3-Stage Progressive Minimalism**:
+  1. **Clean Input** — Opens with a floating glass top bar (`Settings`, `Guide`, `About`) and a single centered URL input box.
+  2. **Auto-Detection & Quality Reveal** — Automatically identifies YouTube videos, Shorts, playlists, YouTube Music songs, and YouTube Music playlists/albums, revealing only the relevant resolutions or MP3 bitrates.
+  3. **Live Progress & Playlist Tracker** — Streams real-time Server-Sent Events (SSE) with normalized progress bars, downloaded/total file size, transfer speed, time left (ETA), and `Downloading 1 of N` playlist tracking.
 - **Dynamic Format & Size Estimation**:
-  - **YouTube Music**: Automatically defaults to **MP3 Audio** (`320`, `256`, `192`, `128 kbps`) with embedded ID3 metadata tags and album artwork.
-  - **YouTube Videos & Shorts**: Dynamically extracts genuinely available resolutions (`360p`, `480p`, `720p HD`, `1080p Full HD`, `1440p 2K`, `2160p 4K UHD`) with combined video+audio file size estimates, plus an instant **MP3 Audio** toggle.
-- **Smooth Normalized Progress** — Normalizes multi-phase DASH downloads (video stream -> audio stream -> `FFmpeg` muxing / MP3 transcoding) so the progress bar never jumps backward.
-- **Resilient Playlist Engine** — Displays item counts, a collapsible item-selection drawer, dual progress bars (current item + overall playlist), clean numbered filenames inside a dedicated subfolder, and graceful skipping of private or region-locked items without halting the queue.
-- **Auto-Detected Runtime Tooling** — Automatically discovers `FFmpeg` (on `PATH` or WinGet install directories) and `Node.js`/`Deno` JS runtimes required by `yt-dlp` EJS signature solving.
+  - **YouTube Music**: Automatically defaults to **MP3 Audio** (`320`, `256`, `192`, `128 kbps`) with embedded ID3 metadata tags and cover art.
+  - **YouTube Videos & Shorts**: Dynamically extracts available resolutions (`360p` up to `1080p Full HD`, `1440p 2K`, and `2160p 4K UHD`) with combined video+audio size estimates, plus a 1-click **MP3 Audio** toggle.
+- **Resilient Playlist Handling** — Collapsible track selection drawer, dual progress bars (current item + overall playlist), dedicated sanitized playlist subfolders, and automatic skipping of private or region-locked items.
+- **Instant Local Access** — One-click **Open Folder** highlights the saved file or playlist folder directly in Windows File Explorer.
 
 ---
 
@@ -64,12 +68,42 @@
 
 ---
 
+## Native Settings & Configuration
+
+All desktop preferences are stored locally in your Windows user profile directory:
+
+```text
+C:\Users\<YourUsername>\YTDown\
+├── config.json         # Persisted download folder & cookies file path
+├── ytdown.log          # Full diagnostic logs (UI always shows concise errors)
+└── webview_cache\      # Edge WebView2 local runtime cache
+```
+
+### Configuring Inside YTDown (No Editing Needed)
+
+Click **Settings** in the top navigation bar:
+
+1. **Download Folder** — Defaults automatically to `C:\Users\<YourUsername>\Downloads\YTDown`. Click **Browse...** to choose any folder via Windows Explorer, or click **Reset Default** anytime.
+2. **YouTube Cookies File (`cookies.txt`)** — Optional. If your network triggers YouTube's *"Sign in to confirm you're not a bot"* prompt, export a Netscape-format `cookies.txt` from a private browser window (see the [yt-dlp cookie export guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)), save it anywhere on your PC, and click **Select File...** in Settings. You can change or clear it freely anytime without restarting the app.
+
+Example `config.json` generated automatically by YTDown:
+
+```json
+{
+  "download_dir": "C:\\Users\\YourName\\Downloads\\YTDown",
+  "cookies_file": "C:\\Users\\YourName\\.ytdown\\cookies.txt"
+}
+```
+
+---
+
 ## Tech Stack
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4, Lucide React Icons |
-| **Backend** | Python 3.11+ (tested on 3.13), FastAPI, Uvicorn, Pydantic v2, `python-dotenv` |
+| **Desktop Shell & Packaging** | PyWebView 6 (Edge WebView2), PyInstaller 6, Pillow (multi-res `.ico`) |
+| **Frontend UI** | React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4, Lucide React Icons |
+| **Embedded Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, Server-Sent Events (SSE) |
 | **Media Engine** | `yt-dlp[default]` (`yt-dlp-ejs`, `mutagen`), `FFmpeg` & `FFprobe`, `Node.js` JS runtime |
 
 ---
@@ -78,197 +112,178 @@
 
 ```text
 YTDown/
-├── .env.example                             # Template for local environment variables (.env)
-├── .gitattributes                           # Consistent cross-platform LF/CRLF line-ending rules
-├── .gitignore                               # Ignores .venv, node_modules, dist, .env, and cookies
+├── .env.example                             # Optional environment variable template (for dev mode)
+├── .gitattributes                           # Cross-platform LF/CRLF line-ending rules
+├── .gitignore                               # Excludes .venv, node_modules, dist, build, *.exe, .env, cookies
 ├── LICENSE                                  # MIT License (Copyright 2026 Janindu Malshan)
-├── README.md                                # Project documentation, architecture, and setup guide
-├── start.ps1                                # One-command Windows dev launcher (FastAPI + Vite)
+├── README.md                                # Windows desktop app documentation & build guide
+├── build-exe.ps1                            # One-command builder producing standalone dist\YTDown.exe
+├── start.ps1                                # Development launcher (FastAPI hot-reload + Vite HMR)
 │
-├── backend/                                 # Python FastAPI media analysis & download service
-│   ├── requirements.txt                     # Python dependencies (FastAPI, Uvicorn, yt-dlp[default])
+├── desktop/                                 # Native Windows desktop wrapper & packaging config
+│   ├── main.py                              # PyWebView Edge WebView2 shell, dark titlebar & embedded Uvicorn
+│   ├── YTDown.spec                          # PyInstaller specification bundling UI, FastAPI, yt-dlp-ejs & WebView2
+│   ├── requirements.txt                     # Desktop runtime & packaging dependencies (PyWebView, PyInstaller, Pillow)
+│   ├── generate_icon.py                     # Generates multi-resolution Windows .ico brand asset
+│   └── assets/
+│       └── ytdown.ico                       # Application & taskbar icon (16px–256px)
+│
+├── backend/                                 # Embedded FastAPI media analysis, settings & download service
+│   ├── requirements.txt                     # Core backend dependencies (FastAPI, Uvicorn, yt-dlp[default])
 │   └── app/
-│       ├── __init__.py                      # Backend application package marker
-│       ├── main.py                          # FastAPI entry point, CORS setup, and SPA static mount
-│       ├── config.py                        # App/developer metadata, .env loader, FFmpeg & JS detection
+│       ├── __init__.py                      # Backend package marker
+│       ├── main.py                          # FastAPI entry point, global error handlers & static SPA mount
+│       ├── config.py                        # Persistent ~/YTDown/config.json, FFmpeg/JS detection & sanitizer
 │       ├── routers/
 │       │   ├── __init__.py                  # API routers package marker
-│       │   ├── system.py                    # GET /api/system/info (version, developer, runtime status)
-│       │   ├── analyze.py                   # POST /api/analyze (URL detection & format extraction)
+│       │   ├── system.py                    # GET /api/system/info & POST /api/system/open-external
+│       │   ├── settings.py                  # GET/PUT /api/settings & native Explorer browse endpoints
+│       │   ├── analyze.py                   # POST /api/analyze (URL auto-detection & quality extraction)
 │       │   └── downloads.py                 # /api/downloads/* (start, SSE stream, cancel, file, folder)
 │       ├── schemas/
 │       │   ├── __init__.py                  # Pydantic schemas package marker
-│       │   └── media.py                     # Request, response, playlist entry, and SSE event models
+│       │   └── media.py                     # Media, settings, dialog, and SSE progress event models
 │       └── services/
 │           ├── __init__.py                  # Core services package marker
 │           ├── url_detector.py              # YouTube & YouTube Music URL validator and classifier
-│           ├── analyzer.py                  # Async yt-dlp metadata, resolution, and size estimator
-│           └── downloader.py                # Threaded yt-dlp worker, SSE broadcaster & playlist queue
+│           ├── analyzer.py                  # Async yt-dlp metadata, resolution & file size estimator
+│           ├── dialogs.py                   # Native Windows Explorer folder & cookies file picker bridge
+│           └── downloader.py                # Threaded yt-dlp download worker, SSE broadcaster & playlist queue
 │
-└── frontend/                                # Minimalist glassmorphic React 19 + TypeScript SPA
+└── frontend/                                # Minimalist glassmorphic React 19 + TypeScript UI
     ├── index.html                           # HTML shell, custom SVG favicon, and Google Fonts
-    ├── package.json                         # Frontend dependencies and dev/build/preview scripts
+    ├── package.json                         # Frontend dependencies and dev/build scripts
     ├── package-lock.json                    # Locked npm dependency tree
     ├── tsconfig.json                        # Root TypeScript project references
-    ├── tsconfig.app.json                    # Strict TypeScript config for React application code
-    ├── tsconfig.node.json                   # TypeScript config for Vite bundler config
-    ├── vite.config.ts                       # Vite 6 config, Tailwind v4 plugin, and /api dev proxy
+    ├── tsconfig.app.json                    # Strict TypeScript config for React source
+    ├── tsconfig.node.json                   # TypeScript config for Vite tooling
+    ├── vite.config.ts                       # Vite 6 config, Tailwind v4 plugin & /api dev proxy
     └── src/
         ├── main.tsx                         # React DOM root mount
-        ├── App.tsx                          # 3-stage state machine, SSE lifecycle, and modal wiring
-        ├── vite-env.d.ts                    # Vite client TypeScript ambient declarations
+        ├── App.tsx                          # 3-stage UI state machine, SSE lifecycle & modal orchestration
+        ├── vite-env.d.ts                    # Vite client ambient type declarations
         ├── styles/
-        │   └── glass.css                    # Frosted glass surfaces, ambient orbs, and animations
+        │   └── glass.css                    # Frosted glass surfaces, ambient orbs & animations
         ├── types/
-        │   └── media.ts                     # TypeScript interfaces mirroring backend schemas
+        │   └── media.ts                     # TypeScript interfaces mirroring backend API schemas
         ├── services/
-        │   └── api.ts                       # REST fetch wrappers and EventSource SSE subscriber
+        │   └── api.ts                       # REST client, UI error sanitizer & EventSource SSE subscriber
         ├── utils/
-        │   └── formatters.ts                # File size (MB/GB), speed, ETA, and duration formatters
+        │   └── formatters.ts                # File size (MB/GB), speed, duration & ETA formatters
         └── components/
-            ├── AmbientBackground.tsx        # Animated aurora orbs and subtle radial dot-grid canvas
-            ├── Navbar.tsx                   # Floating glass top bar with brand, Guide, and About actions
-            ├── UrlInputCard.tsx             # Stage 1 single URL input with clipboard paste & validation
-            ├── MediaPreviewCard.tsx         # Stage 2 detected media summary, scope switch & CTA
-            ├── QualitySelector.tsx          # Dynamic video resolution & MP3 bitrate option grid
-            ├── PlaylistItemsDrawer.tsx      # Collapsible playlist track list with item checkboxes
-            ├── DownloadProgressCard.tsx     # Stage 3 live progress bars, size, speed, ETA & controls
-            ├── AboutModal.tsx               # App version, developer profile, social links & diagnostics
-            └── InfoModal.tsx                # 3-step usage walkthrough and supported sources modal
+            ├── AmbientBackground.tsx        # Animated aurora orbs & radial dot-grid backdrop
+            ├── Navbar.tsx                   # Floating glass top bar (Settings, Guide, About)
+            ├── UrlInputCard.tsx             # Stage 1 single URL input with clipboard paste & alerts
+            ├── MediaPreviewCard.tsx         # Stage 2 media summary, scope switch & Start Download CTA
+            ├── QualitySelector.tsx          # Dynamic video resolution & MP3 bitrate selector grid
+            ├── PlaylistItemsDrawer.tsx      # Collapsible playlist item checklist drawer
+            ├── DownloadProgressCard.tsx     # Stage 3 live progress bars, file size, ETA, speed & actions
+            ├── SettingsModal.tsx            # Native Explorer folder/cookies pickers & live config saving
+            ├── AboutModal.tsx               # App version, developer links & runtime diagnostics modal
+            └── InfoModal.tsx                # 3-step usage guide & supported sources modal
 ```
 
 ---
 
-## Quick Start
+## Building the Native Windows `.exe`
+
+> Build outputs (`dist/`, `build/`, `*.exe`) are excluded from Git via `.gitignore` so the repository stays clean.
 
 ### Prerequisites
 
+- **Windows 10 / 11** (Edge WebView2 Runtime is built into Windows 11 and modern Windows 10)
 - **Python 3.11+**
-- **Node.js 20+** (used both to build the frontend and by `yt-dlp` to solve YouTube player JS challenges)
-- **FFmpeg** (required for merging 1080p/4K DASH video+audio streams and encoding MP3 audio):
-  - **Windows (WinGet):**
-    ```powershell
-    winget install --id Gyan.FFmpeg -e
-    ```
-  - **macOS (Homebrew):** `brew install ffmpeg`
-  - **Ubuntu / Debian:** `sudo apt install ffmpeg`
+- **Node.js 20+** (used for building the frontend and by `yt-dlp` for YouTube player JS solving)
+- **FFmpeg** (for merging 1080p/4K DASH streams and encoding MP3 audio):
+  ```powershell
+  winget install --id Gyan.FFmpeg -e
+  ```
 
-### 1. Clone the Repository
+### 1. Clone the Desktop Branch
 
 ```powershell
-git clone https://github.com/ImJanindu/YTDown.git
+git clone -b feature/windows-app https://github.com/ImJanindu/YTDown.git
 cd YTDown
 ```
 
-### 2. Set Up the Backend
-
-**Windows (PowerShell):**
+### 2. Install Backend, Desktop & Frontend Dependencies
 
 ```powershell
 python -m venv backend\.venv
 backend\.venv\Scripts\python.exe -m pip install --upgrade pip
-backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-```
+backend\.venv\Scripts\python.exe -m pip install -r desktop\requirements.txt
 
-**macOS / Linux:**
-
-```bash
-python3 -m venv backend/.venv
-backend/.venv/bin/pip install --upgrade pip
-backend/.venv/bin/pip install -r backend/requirements.txt
-```
-
-### 3. Set Up the Frontend
-
-```powershell
 cd frontend
 npm install
 cd ..
 ```
 
-### 4. Launch YTDown
-
-#### Option A — Development Mode (Recommended on Windows)
-
-Starts both the FastAPI backend (`127.0.0.1:8000`) and Vite HMR server (`localhost:5173`) in one command:
+### 3. Build `YTDown.exe`
 
 ```powershell
-.\start.ps1
+.\build-exe.ps1
 ```
 
-Open **http://localhost:5173** in your browser.
+This builds the optimized React bundle, embeds the custom Windows icon, and packages the standalone executable at:
 
-#### Option B — Single-Port Production Mode (Cross-Platform)
+```text
+dist\YTDown.exe
+```
 
-Build the frontend once and let FastAPI serve both the UI and API from a single port:
+**Optional portable build with FFmpeg bundled alongside the `.exe`:**
 
 ```powershell
-cd frontend
-npm run build
-cd ..\backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\build-exe.ps1 -BundleFFmpeg
 ```
 
-Open **http://127.0.0.1:8000** in your browser.
+This copies `ffmpeg.exe` and `ffprobe.exe` into `dist\bin\`, which `YTDown.exe` automatically detects at runtime.
 
 ---
 
-## Configuration (`.env` & `cookies.txt`)
+## Running from Source (Development)
 
-YTDown automatically loads environment variables from `.env` in the project root (or `backend/.env`) on startup. Create your local config from the template:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-| Variable | Description | Default |
-| :--- | :--- | :--- |
-| `YTDOWN_OUTPUT_DIR` | Directory where downloaded videos and playlists are saved. Playlists automatically get their own sanitized subfolder. | `~/Downloads/YTDown` |
-| `YTDOWN_COOKIES_FILE` | Path to a Netscape-format `cookies.txt` file for YouTube authentication (supports absolute paths, `~`, or paths relative to the repo root). | *(unset)* |
-
-### Exporting & Setting `cookies.txt`
-
-If your network/ISP triggers YouTube's *"Sign in to confirm you're not a bot"* prompt or if you are downloading age-restricted / YouTube Music subscription content:
-
-1. Open a fresh **Incognito / Private** browser window and sign in to `https://www.youtube.com`.
-2. Navigate to `https://www.youtube.com/robots.txt` in that same tab.
-3. Export cookies in **Netscape format** (`cookies.txt`) using a local exporter extension (see the official [yt-dlp cookie export guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)).
-4. **Close the Incognito / Private window immediately** so the browser does not rotate the exported session cookies.
-5. Save the file **outside** the Git repository (e.g., `C:\Users\<YourName>\.ytdown\cookies.txt`) and point `.env` to it using single quotes on Windows:
-
-```dotenv
-YTDOWN_COOKIES_FILE='C:\Users\<YourName>\.ytdown\cookies.txt'
-```
-
-> **Security Warning:** Treat `cookies.txt` like an account credential. Both `.env` and `*cookies*.txt` are excluded in `.gitignore` — never commit or share them.
+- **Run native desktop window directly from source:**
+  ```powershell
+  cd frontend; npm run build; cd ..
+  backend\.venv\Scripts\python.exe desktop\main.py
+  ```
+- **Run web hot-reload dev servers (FastAPI + Vite):**
+  ```powershell
+  .\start.ps1
+  ```
+  Then open **http://localhost:5173**.
 
 ---
 
 ## API Reference
 
-When the backend is running, interactive OpenAPI / Swagger documentation is available at `http://127.0.0.1:8000/docs`.
-
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/system/info` | Returns app version, developer metadata, `yt-dlp` version, `FFmpeg` readiness, and output directory. |
-| `POST` | `/api/analyze` | Validates URL (`scope`: `"auto" \| "single" \| "playlist"`), detects media kind, and returns metadata, resolutions, MP3 bitrates, and playlist items. |
-| `POST` | `/api/downloads` | Starts a background download job (`format_type`: `"video" \| "audio"`, `quality`, `is_playlist`, `selected_indices`) and returns `{ "job_id": "..." }`. |
-| `GET` | `/api/downloads/{job_id}` | Returns the latest `DownloadProgressEvent` snapshot for a job. |
-| `GET` | `/api/downloads/{job_id}/events` | **Server-Sent Events (`text/event-stream`)** real-time progress stream with 15s keepalive heartbeats. |
-| `POST` | `/api/downloads/{job_id}/cancel` | Signals cancellation to the active `yt-dlp` hook and cleans up partial `.part` / `.ytdl` files. |
-| `GET` | `/api/downloads/{job_id}/file` | Transfers a completed single file directly to the browser as an attachment. |
-| `POST` | `/api/downloads/{job_id}/open-folder` | Opens and highlights the saved file or playlist directory in the OS file explorer. |
+| `GET` | `/api/system/info` | App version, developer info, `yt-dlp` version, `FFmpeg` readiness, cookies status, and desktop mode flag. |
+| `POST` | `/api/system/open-external` | Safely opens `https://`, `http://`, or `mailto:` links in the default OS browser/mail client. |
+| `GET` | `/api/settings` | Reads persisted user settings from `~/YTDown/config.json`. |
+| `PUT` | `/api/settings` | Validates and saves updated download folder and/or `cookies.txt` path to `~/YTDown/config.json`. |
+| `POST` | `/api/settings/browse-folder` | Opens the native Windows Explorer folder picker dialog and returns the selected path. |
+| `POST` | `/api/settings/browse-cookies` | Opens the native Windows Explorer file picker dialog for `cookies.txt`. |
+| `POST` | `/api/analyze` | Auto-detects URL kind (`video`, `music`, `video_playlist`, `music_playlist`) and returns available qualities. |
+| `POST` | `/api/downloads` | Starts an async download job and returns `{ "job_id": "..." }`. |
+| `GET` | `/api/downloads/{job_id}/events` | Server-Sent Events (`text/event-stream`) live progress stream. |
+| `POST` | `/api/downloads/{job_id}/cancel` | Cancels an active download and removes temporary `.part` files. |
+| `GET` | `/api/downloads/{job_id}/file` | Transfers a completed single file directly. |
+| `POST` | `/api/downloads/{job_id}/open-folder` | Opens and highlights the downloaded file or playlist folder in Windows Explorer. |
 
 ---
 
 ## Troubleshooting & Maintenance
 
-- **YouTube changes player signatures / extraction breaks**: YouTube updates its player scripts regularly. Upgrade `yt-dlp[default]` inside the virtual environment at any time:
+- **Check full diagnostic logs**: All raw `yt-dlp`, `FFmpeg`, and server logs are written to `C:\Users\<YourUsername>\YTDown\ytdown.log` while the UI stays clean and concise.
+- **YouTube requests sign-in verification**: Export a fresh Netscape `cookies.txt` from an Incognito/Private browser window, then open **Settings -> Select File...** inside YTDown and save.
+- **Updating `yt-dlp` before rebuilding `YTDown.exe`**:
   ```powershell
   backend\.venv\Scripts\python.exe -m pip install --upgrade "yt-dlp[default]"
+  .\build-exe.ps1
   ```
-- **`FFmpeg` shows "Not detected" in About modal**: Install `FFmpeg` (`winget install --id Gyan.FFmpeg -e`) or verify `ffmpeg` and `ffprobe` are on your system `PATH`, then restart YTDown.
-- **Sign-in / bot verification error reappears later**: Exported YouTube cookies eventually expire; re-export a fresh `cookies.txt` from a private window and overwrite the file configured in `YTDOWN_COOKIES_FILE`.
+- **FFmpeg shows "Not detected" in About**: Install FFmpeg (`winget install --id Gyan.FFmpeg -e`) or place `ffmpeg.exe` and `ffprobe.exe` in a `bin\` folder next to `YTDown.exe`.
 
 ---
 
@@ -279,7 +294,7 @@ Designed & developed by **Janindu Malshan**
 - **GitHub:** [github.com/imjanindu](https://github.com/imjanindu)
 - **LinkedIn:** [linkedin.com/in/imjanindu](https://linkedin.com/in/imjanindu)
 - **Email:** [janindumalshan123@gmail.com](mailto:janindumalshan123@gmail.com)
-- **Repository:** [github.com/ImJanindu/YTDown](https://github.com/ImJanindu/YTDown)
+- **Web / Code-Only Source (`main` branch):** [github.com/ImJanindu/YTDown/tree/main](https://github.com/ImJanindu/YTDown/tree/main)
 
 ---
 

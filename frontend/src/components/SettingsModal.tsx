@@ -376,3 +376,4 @@ export function SettingsModal({ open, onClose, onSettingsSaved }: SettingsModalP
     </div>
   );
 }
+

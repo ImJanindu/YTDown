@@ -89,3 +89,4 @@ async def pick_cookies_file(initial_file: str | None = None) -> str | None:
     except Exception as exc:
         logger.error("Cookies file picker dialog failed: %s", exc, exc_info=exc)
         raise RuntimeError("Could not open the file selector dialog.") from exc
+
