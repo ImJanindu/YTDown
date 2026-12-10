@@ -26,8 +26,8 @@ const STEPS = [
   },
   {
     step: '03',
-    title: 'Track live progress',
-    body: 'Monitor real-time percentage, file size, speed, ETA countdown, and playlist progress (1 of N) as files save locally.',
+    title: 'Track live progress & customize paths',
+    body: 'Monitor live file size, speed, ETA, and playlist progress (1 of N). Use Settings anytime to pick your download folder or cookies.txt via Windows Explorer.',
   },
 ];
 

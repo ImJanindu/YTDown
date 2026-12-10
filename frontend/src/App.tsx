@@ -5,6 +5,7 @@ import { DownloadProgressCard } from './components/DownloadProgressCard';
 import { InfoModal } from './components/InfoModal';
 import { MediaPreviewCard } from './components/MediaPreviewCard';
 import { Navbar } from './components/Navbar';
+import { SettingsModal } from './components/SettingsModal';
 import { UrlInputCard } from './components/UrlInputCard';
 import {
   analyzeMediaUrl,
@@ -45,15 +46,20 @@ export default function App() {
   const [progress, setProgress] = useState<DownloadProgressEvent | null>(null);
 
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
 
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
+  const refreshSystemInfo = () => {
     fetchSystemInfo()
       .then(setSystemInfo)
       .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    refreshSystemInfo();
 
     return () => {
       unsubscribeRef.current?.();
@@ -226,6 +232,7 @@ export default function App() {
     <div className="relative flex min-h-screen flex-col">
       <AmbientBackground />
       <Navbar
+        onOpenSettings={() => setShowSettings(true)}
         onOpenInfo={() => setShowInfo(true)}
         onOpenAbout={() => setShowAbout(true)}
         onResetHome={handleReset}
@@ -293,6 +300,11 @@ export default function App() {
         </button>
       </footer>
 
+      <SettingsModal
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        onSettingsSaved={() => refreshSystemInfo()}
+      />
       <AboutModal open={showAbout} onClose={() => setShowAbout(false)} systemInfo={systemInfo} />
       <InfoModal open={showInfo} onClose={() => setShowInfo(false)} />
     </div>

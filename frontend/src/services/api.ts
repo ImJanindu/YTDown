@@ -1,8 +1,10 @@
 import type {
   AnalyzeResponse,
   AnalyzeScope,
+  AppSettings,
   DownloadProgressEvent,
   DownloadRequestPayload,
+  SettingsUpdatePayload,
   SystemInfo,
 } from '../types/media';
 
@@ -158,4 +160,57 @@ export async function openDownloadFolder(jobId: string): Promise<void> {
 
 export function getCompletedFileUrl(jobId: string): string {
   return `/api/downloads/${encodeURIComponent(jobId)}/file`;
+}
+
+export async function fetchSettings(): Promise<AppSettings> {
+  const response = await safeFetch('/api/settings');
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+  return (await response.json()) as AppSettings;
+}
+
+export async function updateSettings(payload: SettingsUpdatePayload): Promise<AppSettings> {
+  const response = await safeFetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+  return (await response.json()) as AppSettings;
+}
+
+export async function browseDownloadFolder(): Promise<string | null> {
+  const response = await safeFetch('/api/settings/browse-folder', {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+  const data = (await response.json()) as { path: string | null };
+  return data.path;
+}
+
+export async function browseCookiesFile(): Promise<string | null> {
+  const response = await safeFetch('/api/settings/browse-cookies', {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+  const data = (await response.json()) as { path: string | null };
+  return data.path;
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  const response = await safeFetch('/api/system/open-external', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
 }

@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { type MouseEvent, useEffect } from 'react';
 import {
   ArrowDownToLine,
   CheckCircle2,
+  Cookie,
   ExternalLink,
   Folder,
   Github,
@@ -9,6 +10,7 @@ import {
   Mail,
   X,
 } from 'lucide-react';
+import { openExternalUrl } from '../services/api';
 import type { SystemInfo } from '../types/media';
 
 interface AboutModalProps {
@@ -41,7 +43,14 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
   const version = systemInfo?.version ?? '1.0.0';
   const description =
     systemInfo?.description ??
-    'A sleek, minimalist media downloader for YouTube videos, Shorts, playlists, and YouTube Music tracks & playlists.';
+    'A sleek, minimalist desktop media downloader for YouTube videos, Shorts, playlists, and YouTube Music tracks & playlists.';
+
+  const handleExternalClick = (url: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (systemInfo?.is_desktop) {
+      event.preventDefault();
+      openExternalUrl(url).catch(() => undefined);
+    }
+  };
 
   return (
     <div
@@ -82,7 +91,8 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              {systemInfo?.license ?? 'MIT'} License • Minimalist Media Downloader
+              {systemInfo?.license ?? 'MIT'} License •{' '}
+              {systemInfo?.is_desktop ? 'Windows Desktop App' : 'Minimalist Media Downloader'}
             </p>
           </div>
         </div>
@@ -105,6 +115,7 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
               href={dev.repository}
               target="_blank"
               rel="noreferrer"
+              onClick={handleExternalClick(dev.repository)}
               className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-200"
             >
               <span>Source</span>
@@ -117,6 +128,7 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
               href={dev.github}
               target="_blank"
               rel="noreferrer"
+              onClick={handleExternalClick(dev.github)}
               className="glass-option flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs text-slate-200"
             >
               <Github className="h-4 w-4 shrink-0 text-white" />
@@ -130,6 +142,7 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
               href={dev.linkedin}
               target="_blank"
               rel="noreferrer"
+              onClick={handleExternalClick(dev.linkedin)}
               className="glass-option flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs text-slate-200"
             >
               <Linkedin className="h-4 w-4 shrink-0 text-sky-400" />
@@ -141,6 +154,7 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
 
             <a
               href={`mailto:${dev.email}`}
+              onClick={handleExternalClick(`mailto:${dev.email}`)}
               className="glass-option flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs text-slate-200 sm:col-span-2"
             >
               <Mail className="h-4 w-4 shrink-0 text-rose-300" />
@@ -163,9 +177,28 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
             </div>
             <div className="flex items-center justify-between gap-2">
               <span>FFmpeg Transcoder</span>
-              <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
+              <span
+                className={`inline-flex items-center gap-1 font-medium ${
+                  systemInfo.ffmpeg_available ? 'text-emerald-300' : 'text-amber-300'
+                }`}
+              >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>{systemInfo.ffmpeg_available ? 'Ready' : 'Not detected'}</span>
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1">
+                <Cookie className="h-3 w-3" />
+                <span>Cookies</span>
+              </span>
+              <span
+                className={
+                  systemInfo.cookies_configured
+                    ? 'font-medium text-emerald-300'
+                    : 'text-slate-400'
+                }
+              >
+                {systemInfo.cookies_configured ? 'Active' : 'Not set'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -173,7 +206,10 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
                 <Folder className="h-3 w-3" />
                 <span>Downloads</span>
               </span>
-              <span className="font-mono-num max-w-[220px] truncate text-slate-300">
+              <span
+                className="font-mono-num max-w-[220px] truncate text-slate-300"
+                title={systemInfo.download_dir}
+              >
                 {systemInfo.download_dir}
               </span>
             </div>
@@ -183,4 +219,3 @@ export function AboutModal({ open, onClose, systemInfo }: AboutModalProps) {
     </div>
   );
 }
-

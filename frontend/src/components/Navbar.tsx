@@ -1,12 +1,18 @@
-import { ArrowDownToLine, HelpCircle, Info } from 'lucide-react';
+import { ArrowDownToLine, HelpCircle, Info, Settings } from 'lucide-react';
 
 interface NavbarProps {
+  onOpenSettings: () => void;
   onOpenInfo: () => void;
   onOpenAbout: () => void;
   onResetHome: () => void;
 }
 
-export function Navbar({ onOpenInfo, onOpenAbout, onResetHome }: NavbarProps) {
+export function Navbar({
+  onOpenSettings,
+  onOpenInfo,
+  onOpenAbout,
+  onResetHome,
+}: NavbarProps) {
   return (
     <header className="sticky top-0 z-30 mx-auto w-full max-w-4xl px-4 pt-5 sm:px-6">
       <nav className="glass-nav flex items-center justify-between rounded-2xl px-4 py-2.5 sm:px-5">
@@ -32,8 +38,16 @@ export function Navbar({ onOpenInfo, onOpenAbout, onResetHome }: NavbarProps) {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={onOpenSettings}
+            className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 sm:px-3.5 sm:text-sm"
+          >
+            <Settings className="h-4 w-4 text-violet-300" />
+            <span>Settings</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenInfo}
-            className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-200 sm:text-sm"
+            className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 sm:px-3.5 sm:text-sm"
           >
             <HelpCircle className="h-4 w-4 text-slate-300" />
             <span>Guide</span>
@@ -41,7 +55,7 @@ export function Navbar({ onOpenInfo, onOpenAbout, onResetHome }: NavbarProps) {
           <button
             type="button"
             onClick={onOpenAbout}
-            className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-200 sm:text-sm"
+            className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 sm:px-3.5 sm:text-sm"
           >
             <Info className="h-4 w-4 text-rose-300" />
             <span>About</span>
@@ -51,4 +65,3 @@ export function Navbar({ onOpenInfo, onOpenAbout, onResetHome }: NavbarProps) {
     </header>
   );
 }
-

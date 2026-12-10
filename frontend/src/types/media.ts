@@ -30,6 +30,24 @@ export interface SystemInfo {
   ffmpeg_available: boolean;
   ffmpeg_dir: string | null;
   download_dir: string;
+  config_path: string;
+  cookies_configured: boolean;
+  is_desktop: boolean;
+}
+
+export interface AppSettings {
+  download_dir: string;
+  default_download_dir: string;
+  cookies_file: string | null;
+  cookies_file_exists: boolean;
+  config_path: string;
+  is_desktop: boolean;
+}
+
+export interface SettingsUpdatePayload {
+  download_dir?: string;
+  cookies_file?: string | null;
+  clear_cookies?: boolean;
 }
 
 export interface VideoQualityOption {
