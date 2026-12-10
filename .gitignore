@@ -29,9 +29,16 @@ desktop.ini
 .vscode/
 .idea/
 
-# Logs & Temporary Media
+# Logs, Build Outputs & Temporary Media
 *.log
 *.part
 *.ytdl
 downloads/
+build/
+dist/
+desktop/build/
+desktop/dist/
+*.exe
+*.msi
+
 
