@@ -38,6 +38,32 @@ class SystemInfoResponse(BaseModel):
     ffmpeg_available: bool
     ffmpeg_dir: str | None = None
     download_dir: str
+    config_path: str
+    cookies_configured: bool = False
+    is_desktop: bool = False
+
+
+class SettingsResponse(BaseModel):
+    download_dir: str
+    default_download_dir: str
+    cookies_file: str | None = None
+    cookies_file_exists: bool = False
+    config_path: str
+    is_desktop: bool = False
+
+
+class SettingsUpdateRequest(BaseModel):
+    download_dir: str | None = None
+    cookies_file: str | None = None
+    clear_cookies: bool = False
+
+
+class BrowseDialogResponse(BaseModel):
+    path: str | None = None
+
+
+class OpenExternalRequest(BaseModel):
+    url: str = Field(..., min_length=4, max_length=2048)
 
 
 class AnalyzeRequest(BaseModel):

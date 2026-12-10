@@ -18,10 +18,10 @@ import yt_dlp
 from yt_dlp.utils import DownloadError
 
 from app.config import (
-    DEFAULT_DOWNLOAD_DIR,
     build_common_ytdlp_opts,
     ensure_download_dir,
     find_ffmpeg_dir,
+    get_download_dir,
     sanitize_and_log_error,
 )
 from app.schemas.media import DownloadProgressEvent, DownloadRequest, SkippedItem
@@ -50,6 +50,7 @@ class DownloadJob:
     job_id: str
     request: DownloadRequest
     latest_event: DownloadProgressEvent
+    output_root: Path
     cancel_event: threading.Event = field(default_factory=threading.Event)
     subscribers: list[
         tuple[asyncio.AbstractEventLoop, asyncio.Queue[DownloadProgressEvent | None]]
@@ -109,7 +110,12 @@ class DownloadManager:
             overall_percent=0.0,
         )
 
-        job = DownloadJob(job_id=job_id, request=req, latest_event=initial_event)
+        job = DownloadJob(
+            job_id=job_id,
+            request=req,
+            latest_event=initial_event,
+            output_root=get_download_dir(),
+        )
         self._jobs[job_id] = job
         self._prune_old_jobs()
 
@@ -169,8 +175,8 @@ class DownloadManager:
             raise FileNotFoundError("Download job not found.")
 
         target_file = job.latest_event.output_path
-        target_dir = job.latest_event.output_dir or str(DEFAULT_DOWNLOAD_DIR)
-        base_resolved = DEFAULT_DOWNLOAD_DIR.resolve()
+        target_dir = job.latest_event.output_dir or str(job.output_root)
+        base_resolved = job.output_root.resolve()
 
         if target_file:
             file_path = Path(target_file).resolve()

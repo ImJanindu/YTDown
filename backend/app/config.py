@@ -1,17 +1,28 @@
-"""Application configuration, developer metadata, runtime detection, and error sanitization."""
+"""Application configuration, persistent user settings, runtime detection, and error sanitization."""
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import shutil
+import sys
+import threading
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+def get_bundle_dir() -> Path:
+    """Return the PyInstaller bundle directory when frozen, else the repository root."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(getattr(sys, "_MEIPASS")).resolve()
+    return Path(__file__).resolve().parents[2]
+
+
+PROJECT_ROOT = get_bundle_dir()
 load_dotenv(PROJECT_ROOT / ".env", override=False)
 load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 
@@ -29,7 +40,7 @@ logger.propagate = False
 APP_NAME = "YTDown"
 APP_VERSION = "1.0.0"
 APP_DESCRIPTION = (
-    "A sleek, minimalist media downloader for YouTube videos, Shorts, playlists, "
+    "A sleek, minimalist desktop media downloader for YouTube videos, Shorts, playlists, "
     "and YouTube Music tracks & playlists."
 )
 APP_LICENSE = "MIT"
@@ -42,10 +53,11 @@ DEVELOPER_INFO = {
     "repository": "https://github.com/ImJanindu/YTDown",
 }
 
-DEFAULT_DOWNLOAD_DIR = Path(
-    os.environ.get("YTDOWN_OUTPUT_DIR", "").strip()
-    or str(Path.home() / "Downloads" / "YTDown")
-).expanduser()
+BUILTIN_DEFAULT_DOWNLOAD_DIR = (Path.home() / "Downloads" / "YTDown").resolve()
+USER_DATA_DIR = (Path.home() / "YTDown").resolve()
+USER_CONFIG_FILE = USER_DATA_DIR / "config.json"
+
+_config_lock = threading.RLock()
 
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -71,15 +83,156 @@ class _YtdlpTerminalLogger:
 _ytdlp_logger = _YtdlpTerminalLogger()
 
 
+def is_desktop_mode() -> bool:
+    """Return True when running inside the native Windows desktop shell."""
+    return os.environ.get("YTDOWN_DESKTOP") == "1" or bool(getattr(sys, "frozen", False))
+
+
+def _resolve_optional_path(raw: str | None) -> Path | None:
+    if not raw or not raw.strip():
+        return None
+    candidate = Path(raw.strip()).expanduser()
+    if not candidate.is_absolute():
+        candidate = PROJECT_ROOT / candidate
+    return candidate.resolve()
+
+
+def load_user_config() -> dict[str, Any]:
+    """Read the persisted user JSON configuration from ~/YTDown/config.json."""
+    with _config_lock:
+        if not USER_CONFIG_FILE.is_file():
+            return {}
+        try:
+            data = json.loads(USER_CONFIG_FILE.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning("Failed to read %s: %s", USER_CONFIG_FILE, exc)
+            return {}
+
+
+def _write_user_config(data: dict[str, Any]) -> None:
+    with _config_lock:
+        USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp_path = USER_CONFIG_FILE.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        tmp_path.replace(USER_CONFIG_FILE)
+
+
+def initialize_user_config() -> dict[str, Any]:
+    """Ensure ~/YTDown/config.json exists with sensible defaults on first launch."""
+    with _config_lock:
+        if USER_CONFIG_FILE.is_file():
+            return load_user_config()
+
+        env_dir = _resolve_optional_path(os.environ.get("YTDOWN_OUTPUT_DIR"))
+        env_cookies = _resolve_optional_path(os.environ.get("YTDOWN_COOKIES_FILE"))
+
+        initial: dict[str, Any] = {
+            "download_dir": str(env_dir or BUILTIN_DEFAULT_DOWNLOAD_DIR),
+            "cookies_file": str(env_cookies) if (env_cookies and env_cookies.is_file()) else None,
+        }
+        try:
+            _write_user_config(initial)
+        except OSError as exc:
+            logger.warning("Could not initialize %s: %s", USER_CONFIG_FILE, exc)
+        return initial
+
+
+def save_user_config(
+    download_dir: str | None = None,
+    cookies_file: str | None = None,
+    update_cookies: bool = False,
+) -> dict[str, Any]:
+    """Validate and persist updated user settings into ~/YTDown/config.json."""
+    with _config_lock:
+        current = load_user_config()
+        if not current:
+            current = {
+                "download_dir": str(get_download_dir()),
+                "cookies_file": get_configured_cookies_path(),
+            }
+
+        if download_dir is not None:
+            cleaned_dir = download_dir.strip()
+            target_dir = (
+                Path(cleaned_dir).expanduser().resolve()
+                if cleaned_dir
+                else BUILTIN_DEFAULT_DOWNLOAD_DIR
+            )
+            target_dir.mkdir(parents=True, exist_ok=True)
+            current["download_dir"] = str(target_dir)
+
+        if update_cookies:
+            cleaned_cookies = (cookies_file or "").strip()
+            if not cleaned_cookies:
+                current["cookies_file"] = None
+            else:
+                cookie_path = Path(cleaned_cookies).expanduser().resolve()
+                if not cookie_path.is_file():
+                    raise ValueError("Selected cookies file does not exist.")
+                current["cookies_file"] = str(cookie_path)
+
+        _write_user_config(current)
+        return current
+
+
+def get_download_dir() -> Path:
+    """Return the active download directory (config.json -> env -> ~/Downloads/YTDown)."""
+    cfg = load_user_config()
+    cfg_dir = cfg.get("download_dir")
+    if isinstance(cfg_dir, str) and cfg_dir.strip():
+        return Path(cfg_dir.strip()).expanduser().resolve()
+
+    env_dir = _resolve_optional_path(os.environ.get("YTDOWN_OUTPUT_DIR"))
+    if env_dir:
+        return env_dir
+
+    return BUILTIN_DEFAULT_DOWNLOAD_DIR
+
+
 def ensure_download_dir(subdir: str | None = None) -> Path:
-    """Return and ensure existence of the target download directory."""
-    target = DEFAULT_DOWNLOAD_DIR / subdir if subdir else DEFAULT_DOWNLOAD_DIR
+    """Return and ensure existence of the active target download directory."""
+    base = get_download_dir()
+    target = base / subdir if subdir else base
     target.mkdir(parents=True, exist_ok=True)
     return target
 
 
+def get_configured_cookies_path() -> str | None:
+    """Return the currently configured cookies path string (even if missing on disk)."""
+    cfg = load_user_config()
+    if "cookies_file" in cfg:
+        val = cfg.get("cookies_file")
+        if isinstance(val, str) and val.strip():
+            return str(Path(val.strip()).expanduser().resolve())
+        return None
+
+    env_cookies = _resolve_optional_path(os.environ.get("YTDOWN_COOKIES_FILE"))
+    return str(env_cookies) if env_cookies else None
+
+
+def get_cookies_file() -> str | None:
+    """Return an active Netscape cookies.txt file path only if it currently exists on disk."""
+    configured = get_configured_cookies_path()
+    if configured and Path(configured).is_file():
+        return configured
+    return None
+
+
+def _extra_bin_dirs() -> list[Path]:
+    dirs = [get_bundle_dir() / "bin"]
+    if getattr(sys, "frozen", False):
+        dirs.append(Path(sys.executable).resolve().parent / "bin")
+        dirs.append(Path(sys.executable).resolve().parent)
+    return dirs
+
+
 def find_ffmpeg_dir() -> str | None:
-    """Locate the directory containing ffmpeg (and ffprobe) on PATH or common Windows install paths."""
+    """Locate the directory containing ffmpeg (and ffprobe) in bundle, PATH, or Windows install dirs."""
+    for bin_dir in _extra_bin_dirs():
+        if (bin_dir / "ffmpeg.exe").is_file() or (bin_dir / "ffmpeg").is_file():
+            return str(bin_dir.resolve())
+
     ffmpeg_path = shutil.which("ffmpeg")
     if ffmpeg_path:
         return str(Path(ffmpeg_path).resolve().parent)
@@ -115,24 +268,18 @@ def find_js_runtimes() -> dict[str, dict[str, str]]:
     """Detect installed JS runtimes (Deno or Node.js) for yt-dlp YouTube player extraction."""
     runtimes: dict[str, dict[str, str]] = {}
     for runtime in ("deno", "node"):
-        path = shutil.which(runtime)
-        if path:
-            runtimes[runtime] = {"path": path}
+        exe_name = f"{runtime}.exe" if sys.platform == "win32" else runtime
+        found: str | None = None
+        for bin_dir in _extra_bin_dirs():
+            candidate = bin_dir / exe_name
+            if candidate.is_file():
+                found = str(candidate.resolve())
+                break
+        if not found:
+            found = shutil.which(runtime)
+        if found:
+            runtimes[runtime] = {"path": found}
     return runtimes
-
-
-def get_cookies_file() -> str | None:
-    """Return an optional user-configured Netscape cookies.txt file path if present."""
-    raw = os.environ.get("YTDOWN_COOKIES_FILE", "").strip()
-    if not raw:
-        return None
-
-    candidate = Path(raw).expanduser()
-    if not candidate.is_absolute():
-        candidate = PROJECT_ROOT / candidate
-    if candidate.is_file():
-        return str(candidate.resolve())
-    return None
 
 
 def build_common_ytdlp_opts() -> dict[str, Any]:
@@ -180,10 +327,10 @@ def format_ytdlp_error(exc: Exception, fallback: str | None = None) -> str:
     if "sign in to confirm" in lowered and ("not a bot" in lowered or "cookies" in lowered):
         return (
             "YouTube requires sign-in verification on this network. "
-            "Please configure a valid cookies.txt file in .env."
+            "Open Settings and select your exported cookies.txt file."
         )
     if "age-restricted" in lowered or "confirm your age" in lowered or "inappropriate for some users" in lowered:
-        return "This media is age-restricted and requires signed-in YouTube cookies."
+        return "This media is age-restricted and requires a signed-in cookies.txt file in Settings."
     if "members-only" in lowered or "join this channel" in lowered or "music premium" in lowered or "requires payment" in lowered:
         return "This content is restricted to channel members or YouTube Music Premium subscribers."
     if "private video" in lowered or "private playlist" in lowered or "playlist is private" in lowered:
@@ -214,7 +361,7 @@ def format_ytdlp_error(exc: Exception, fallback: str | None = None) -> str:
     if "http error 429" in lowered or "too many requests" in lowered:
         return "YouTube temporarily rate-limited requests from this network. Please try again shortly."
     if "http error 403" in lowered or "403: forbidden" in lowered:
-        return "YouTube denied stream access (HTTP 403). Try refreshing your cookies.txt file."
+        return "YouTube denied stream access (HTTP 403). Try refreshing your cookies.txt in Settings."
     if (
         "timed out" in lowered
         or "timeout" in lowered
@@ -235,7 +382,7 @@ def format_ytdlp_error(exc: Exception, fallback: str | None = None) -> str:
     ):
         return "Could not write the file to disk. Check folder permissions and free storage space."
 
-    return fallback or "Could not process this YouTube link. Check the terminal logs for details."
+    return fallback or "Could not process this YouTube link. Please try again."
 
 
 def sanitize_and_log_error(

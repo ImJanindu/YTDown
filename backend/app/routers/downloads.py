@@ -9,7 +9,6 @@ from typing import AsyncGenerator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 
-from app.config import DEFAULT_DOWNLOAD_DIR
 from app.schemas.media import DownloadProgressEvent, DownloadRequest, DownloadStartResponse
 from app.services.downloader import download_manager
 from app.services.url_detector import InvalidYouTubeURLError
@@ -94,7 +93,7 @@ async def download_completed_file(job_id: str) -> FileResponse:
         raise HTTPException(status_code=400, detail="Download is not ready for file transfer.")
 
     file_path = Path(job.latest_event.output_path).resolve()
-    base_resolved = DEFAULT_DOWNLOAD_DIR.resolve()
+    base_resolved = job.output_root.resolve()
     if not file_path.is_file() or not (
         file_path == base_resolved or base_resolved in file_path.parents
     ):
