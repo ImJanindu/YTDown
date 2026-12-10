@@ -118,7 +118,11 @@ YTDown/
 ├── LICENSE                                  # MIT License (Copyright 2026 Janindu Malshan)
 ├── README.md                                # Windows desktop app documentation & build guide
 ├── build-exe.ps1                            # One-command builder producing standalone dist\YTDown.exe
+├── build-installer.ps1                      # Compiles Windows Setup installer (dist\installer\YTDown-Setup-1.0.0.exe)
 ├── start.ps1                                # Development launcher (FastAPI hot-reload + Vite HMR)
+│
+├── installer/                               # Windows Setup Installer definition
+│   └── YTDown.iss                           # Inno Setup 6 script (Start Menu, Desktop shortcut, Uninstaller)
 │
 ├── desktop/                                 # Native Windows desktop wrapper & packaging config
 │   ├── main.py                              # PyWebView Edge WebView2 shell, dark titlebar & embedded Uvicorn
@@ -237,6 +241,27 @@ dist\YTDown.exe
 ```
 
 This copies `ffmpeg.exe` and `ffprobe.exe` into `dist\bin\`, which `YTDown.exe` automatically detects at runtime.
+
+### 4. Build the Windows Setup Installer (`YTDown-Setup-1.0.0.exe`)
+
+To package `YTDown.exe` into a standard Windows installer wizard (with license screen, install folder picker, Start Menu & optional Desktop shortcuts, and Add/Remove Programs uninstaller):
+
+1. Install **Inno Setup 6**:
+   ```powershell
+   winget install --id JRSoftware.InnoSetup -e
+   ```
+2. Compile the installer:
+   ```powershell
+   .\build-installer.ps1
+   ```
+
+The setup executable is generated at:
+
+```text
+dist\installer\YTDown-Setup-1.0.0.exe
+```
+
+*(Pass `-RebuildExe` to rebuild `YTDown.exe` first, or `-BundleFFmpeg` to include FFmpeg inside the setup package.)*
 
 ---
 
