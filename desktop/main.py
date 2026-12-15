@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import ctypes.wintypes as wintypes
 import os
 import socket
 import sys
@@ -36,10 +37,28 @@ from app.config import APP_NAME, USER_DATA_DIR, initialize_user_config, logger  
 from app.main import app as fastapi_app  # noqa: E402
 from app.services.dialogs import register_desktop_dialog_handlers  # noqa: E402
 
-DEFAULT_WINDOW_WIDTH = 1040
-DEFAULT_WINDOW_HEIGHT = 780
-MIN_WINDOW_WIDTH = 760
-MIN_WINDOW_HEIGHT = 620
+DEFAULT_WINDOW_WIDTH = 980
+DEFAULT_WINDOW_HEIGHT = 700
+MIN_WINDOW_WIDTH = 740
+MIN_WINDOW_HEIGHT = 580
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", wintypes.LONG),
+        ("top", wintypes.LONG),
+        ("right", wintypes.LONG),
+        ("bottom", wintypes.LONG),
+    ]
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", _RECT),
+        ("rcWork", _RECT),
+        ("dwFlags", wintypes.DWORD),
+    ]
 
 
 def _set_windows_app_id() -> None:
@@ -52,19 +71,27 @@ def _set_windows_app_id() -> None:
         pass
 
 
-def _enable_windows_dark_titlebar(window: webview.Window) -> None:
-    """Apply Windows 10/11 immersive dark titlebar attribute to match YTDown's dark glass theme."""
+def _get_window_hwnd(window: webview.Window) -> int | None:
     if sys.platform != "win32":
-        return
+        return None
     try:
-        hwnd = None
         native = getattr(window, "native", None)
         if native is not None and hasattr(native, "Handle"):
-            hwnd = native.Handle.ToInt32()
-        if not hwnd:
-            hwnd = ctypes.windll.user32.FindWindowW(None, APP_NAME)
-        if not hwnd:
-            return
+            hwnd = int(native.Handle.ToInt32())
+            if hwnd:
+                return hwnd
+        hwnd = int(ctypes.windll.user32.FindWindowW(None, APP_NAME))
+        return hwnd or None
+    except Exception:
+        return None
+
+
+def _enable_windows_dark_titlebar(window: webview.Window) -> None:
+    """Apply Windows 10/11 immersive dark titlebar attribute to match YTDown's dark glass theme."""
+    hwnd = _get_window_hwnd(window)
+    if not hwnd:
+        return
+    try:
         value = ctypes.c_int(1)
         # 20 = DWMWA_USE_IMMERSIVE_DARK_MODE (Win 10 2004+ & Win 11), 19 = older Win 10 builds
         for attr in (20, 19):
@@ -76,6 +103,56 @@ def _enable_windows_dark_titlebar(window: webview.Window) -> None:
             )
     except Exception:
         pass
+
+
+def center_window_on_work_area(window: webview.Window) -> None:
+    """Center the window both horizontally and vertically inside the monitor's visible work area."""
+    hwnd = _get_window_hwnd(window)
+    if not hwnd:
+        return
+    try:
+        user32 = ctypes.windll.user32
+        MONITOR_DEFAULTTOPRIMARY = 0x00000001
+        SWP_NOZORDER = 0x0004
+        SWP_NOACTIVATE = 0x0010
+
+        hmonitor = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY)
+        mi = _MONITORINFO()
+        mi.cbSize = ctypes.sizeof(_MONITORINFO)
+        if not user32.GetMonitorInfoW(hmonitor, ctypes.byref(mi)):
+            return
+
+        work = mi.rcWork
+        work_w = work.right - work.left
+        work_h = work.bottom - work.top
+        if work_w <= 0 or work_h <= 0:
+            return
+
+        rect = _RECT()
+        if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            return
+
+        win_w = rect.right - rect.left
+        win_h = rect.bottom - rect.top
+
+        # Clamp gently so the window never overflows smaller or high-DPI displays
+        target_w = min(win_w, int(work_w * 0.92))
+        target_h = min(win_h, int(work_h * 0.90))
+
+        target_x = work.left + (work_w - target_w) // 2
+        target_y = work.top + (work_h - target_h) // 2
+
+        user32.SetWindowPos(
+            hwnd,
+            0,
+            int(target_x),
+            int(target_y),
+            int(target_w),
+            int(target_h),
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+    except Exception as exc:
+        logger.debug("Could not center window via Win32: %s", exc)
 
 
 def _find_free_port() -> int:
@@ -134,7 +211,6 @@ def main() -> None:
     webview.settings["ALLOW_DOWNLOADS"] = True
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
 
-    # Leave x=None, y=None so Windows natively centers the window on the screen every launch
     window = webview.create_window(
         title=APP_NAME,
         url=base_url,
@@ -175,7 +251,16 @@ def main() -> None:
 
     register_desktop_dialog_handlers(_pick_folder, _pick_cookies)
 
-    window.events.shown += lambda: _enable_windows_dark_titlebar(window)
+    def _on_before_show() -> None:
+        _enable_windows_dark_titlebar(window)
+        center_window_on_work_area(window)
+
+    def _on_shown() -> None:
+        _enable_windows_dark_titlebar(window)
+        center_window_on_work_area(window)
+
+    window.events.before_show += _on_before_show
+    window.events.shown += _on_shown
 
     cache_dir = USER_DATA_DIR / "webview_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
