@@ -135,20 +135,88 @@ def initialize_user_config() -> dict[str, Any]:
     """Ensure ~/YTDown/config.json exists with sensible defaults on first launch."""
     with _config_lock:
         if USER_CONFIG_FILE.is_file():
-            return load_user_config()
+            cfg = load_user_config()
+            # Auto-clear any stale cookies path whose file is now missing
+            raw_cookies = cfg.get("cookies_file")
+            if isinstance(raw_cookies, str) and raw_cookies.strip():
+                if not Path(raw_cookies.strip()).expanduser().is_file():
+                    cfg["cookies_file"] = None
+                    try:
+                        _write_user_config(cfg)
+                    except OSError:
+                        pass
+            return cfg
 
         env_dir = _resolve_optional_path(os.environ.get("YTDOWN_OUTPUT_DIR"))
-        env_cookies = _resolve_optional_path(os.environ.get("YTDOWN_COOKIES_FILE"))
 
+        # By default, do not pre-select any cookies file; let the user choose freely in Settings.
         initial: dict[str, Any] = {
             "download_dir": str(env_dir or BUILTIN_DEFAULT_DOWNLOAD_DIR),
-            "cookies_file": str(env_cookies) if (env_cookies and env_cookies.is_file()) else None,
+            "cookies_file": None,
         }
         try:
             _write_user_config(initial)
         except OSError as exc:
             logger.warning("Could not initialize %s: %s", USER_CONFIG_FILE, exc)
         return initial
+
+
+def get_window_state() -> dict[str, Any] | None:
+    """Return saved window geometry (x, y, width, height, maximized) if valid."""
+    cfg = load_user_config()
+    win = cfg.get("window")
+    if not isinstance(win, dict):
+        return None
+    try:
+        x = int(win["x"])
+        y = int(win["y"])
+        width = int(win["width"])
+        height = int(win["height"])
+        maximized = bool(win.get("maximized", False))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+    if width < 400 or height < 300 or x <= -16000 or y <= -16000:
+        return None
+
+    return {
+        "x": x,
+        "y": y,
+        "width": width,
+        "height": height,
+        "maximized": maximized,
+    }
+
+
+def save_window_state(
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    maximized: bool = False,
+) -> None:
+    """Persist the desktop window position and size to ~/YTDown/config.json."""
+    if width < 400 or height < 300 or x <= -16000 or y <= -16000:
+        return
+
+    with _config_lock:
+        current = load_user_config()
+        if not current:
+            current = {
+                "download_dir": str(get_download_dir()),
+                "cookies_file": get_configured_cookies_path(),
+            }
+        current["window"] = {
+            "x": int(x),
+            "y": int(y),
+            "width": int(width),
+            "height": int(height),
+            "maximized": bool(maximized),
+        }
+        try:
+            _write_user_config(current)
+        except OSError as exc:
+            logger.warning("Could not save window position to %s: %s", USER_CONFIG_FILE, exc)
 
 
 def save_user_config(
@@ -212,24 +280,30 @@ def ensure_download_dir(subdir: str | None = None) -> Path:
 
 
 def get_configured_cookies_path() -> str | None:
-    """Return the currently configured cookies path string (even if missing on disk)."""
-    cfg = load_user_config()
-    if "cookies_file" in cfg:
+    """Return the user-selected cookies.txt path, auto-clearing the selection if the file is missing."""
+    with _config_lock:
+        cfg = load_user_config()
         val = cfg.get("cookies_file")
-        if isinstance(val, str) and val.strip():
-            return str(Path(val.strip()).expanduser().resolve())
-        return None
+        if not isinstance(val, str) or not val.strip():
+            return None
 
-    env_cookies = _resolve_optional_path(os.environ.get("YTDOWN_COOKIES_FILE"))
-    return str(env_cookies) if env_cookies else None
+        resolved = Path(val.strip()).expanduser().resolve()
+        if resolved.is_file():
+            return str(resolved)
+
+        # File was deleted or moved: clear the saved selection automatically
+        logger.info("Configured cookies file is missing (%s); clearing selection.", resolved)
+        cfg["cookies_file"] = None
+        try:
+            _write_user_config(cfg)
+        except OSError as exc:
+            logger.warning("Failed to clear missing cookies selection in %s: %s", USER_CONFIG_FILE, exc)
+        return None
 
 
 def get_cookies_file() -> str | None:
-    """Return an active Netscape cookies.txt file path only if it currently exists on disk."""
-    configured = get_configured_cookies_path()
-    if configured and Path(configured).is_file():
-        return configured
-    return None
+    """Return the active user-selected Netscape cookies.txt path if it exists on disk."""
+    return get_configured_cookies_path()
 
 
 def _extra_bin_dirs() -> list[Path]:
