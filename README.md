@@ -37,7 +37,7 @@
 - **Hardware-Accelerated Glassmorphic UI** — Powered by Windows' native **Microsoft Edge WebView2 (Chromium)** runtime so every frosted glass blur (`backdrop-filter`), ambient animation, and real-time progress bar runs smoothly at 60 fps.
 - **Zero Port Conflicts & Clean Exit** — Runs the embedded FastAPI backend in-process on an automatically allocated localhost port and shuts down cleanly the moment you close the window.
 - **Native Windows Explorer Pickers** — Open **Settings** directly inside the app to choose your **Download Folder** and **YouTube `cookies.txt` file** using standard Windows Explorer dialogs.
-- **Persistent User Settings, Window Position & Logs** — Remembers your exact window position, size, and maximized state across restarts in `C:\Users\<YourUsername>\YTDown\config.json`, while writing full diagnostic logs to `ytdown.log` and keeping UI errors concise.
+- **Persistent User Settings & Logs** — Saves your configuration in `C:\Users\<YourUsername>\YTDown\config.json` and writes full diagnostic logs to `ytdown.log` while keeping UI errors concise. Always opens centered cleanly on your screen.
 
 ---
 
@@ -91,14 +91,7 @@ Example `config.json` generated automatically by YTDown:
 ```json
 {
   "download_dir": "C:\\Users\\YourName\\Downloads\\YTDown",
-  "cookies_file": null,
-  "window": {
-    "x": 240,
-    "y": 80,
-    "width": 1040,
-    "height": 780,
-    "maximized": false
-  }
+  "cookies_file": null
 }
 ```
 

@@ -161,64 +161,6 @@ def initialize_user_config() -> dict[str, Any]:
         return initial
 
 
-def get_window_state() -> dict[str, Any] | None:
-    """Return saved window geometry (x, y, width, height, maximized) if valid."""
-    cfg = load_user_config()
-    win = cfg.get("window")
-    if not isinstance(win, dict):
-        return None
-    try:
-        x = int(win["x"])
-        y = int(win["y"])
-        width = int(win["width"])
-        height = int(win["height"])
-        maximized = bool(win.get("maximized", False))
-    except (KeyError, TypeError, ValueError):
-        return None
-
-    if width < 400 or height < 300 or x <= -16000 or y <= -16000:
-        return None
-
-    return {
-        "x": x,
-        "y": y,
-        "width": width,
-        "height": height,
-        "maximized": maximized,
-    }
-
-
-def save_window_state(
-    x: int,
-    y: int,
-    width: int,
-    height: int,
-    maximized: bool = False,
-) -> None:
-    """Persist the desktop window position and size to ~/YTDown/config.json."""
-    if width < 400 or height < 300 or x <= -16000 or y <= -16000:
-        return
-
-    with _config_lock:
-        current = load_user_config()
-        if not current:
-            current = {
-                "download_dir": str(get_download_dir()),
-                "cookies_file": get_configured_cookies_path(),
-            }
-        current["window"] = {
-            "x": int(x),
-            "y": int(y),
-            "width": int(width),
-            "height": int(height),
-            "maximized": bool(maximized),
-        }
-        try:
-            _write_user_config(current)
-        except OSError as exc:
-            logger.warning("Could not save window position to %s: %s", USER_CONFIG_FILE, exc)
-
-
 def save_user_config(
     download_dir: str | None = None,
     cookies_file: str | None = None,
