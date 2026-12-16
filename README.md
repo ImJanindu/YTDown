@@ -10,6 +10,15 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-8b5cf6.svg)](LICENSE)
 
+> [!NOTE]
+> **Branch Notice — Web Application (`main`)**
+>
+> This branch (`main`) contains the **web application** source code (`React + FastAPI`).
+>
+> - **Windows Desktop App (`.exe`) Source Code:** Switch to the [**`feature/windows-app` branch**](https://github.com/ImJanindu/YTDown/tree/feature/windows-app).
+> - **Download Windows Installer:** Grab the ready-to-run Windows Setup installer from the [**Releases tab**](https://github.com/ImJanindu/YTDown/releases), or use the direct download link below:
+>   - [**Direct Download — YTDown Windows Setup Installer (.exe)**](YOUR_DIRECT_DOWNLOAD_LINK_HERE)
+
 ---
 
 ## Table of Contents
