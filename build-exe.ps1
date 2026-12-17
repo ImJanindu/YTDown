@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
     Builds the standalone native Windows desktop executable (dist\YTDown.exe).
-.PARAMETER BundleFFmpeg
-    Optional switch to copy installed ffmpeg.exe and ffprobe.exe into dist\bin\ alongside YTDown.exe
-    for portable distribution to machines without FFmpeg installed.
+.PARAMETER IncludeRuntimes
+    Downloads/copies compact portable FFmpeg, FFprobe, and Deno into dist\bin\ alongside YTDown.exe
+    for a 100% zero-dependency portable distribution.
 #>
 
 param(
-    [switch]$BundleFFmpeg
+    [Alias("BundleFFmpeg")]
+    [switch]$IncludeRuntimes
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,22 +50,9 @@ Write-Host "[4/4] Packaging standalone Windows executable (YTDown.exe)..." -Fore
 & $BackendPython -m PyInstaller --noconfirm --clean --distpath $DistDir --workpath $BuildDir $SpecFile
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-if ($BundleFFmpeg) {
-    $ffmpegDir = & $BackendPython -c "import sys; sys.path.insert(0, 'backend'); from app.config import find_ffmpeg_dir; print(find_ffmpeg_dir() or '')"
-    if ($ffmpegDir -and (Test-Path $ffmpegDir)) {
-        $targetBin = Join-Path $DistDir "bin"
-        New-Item -ItemType Directory -Path $targetBin -Force | Out-Null
-        foreach ($exeName in @("ffmpeg.exe", "ffprobe.exe")) {
-            $src = Join-Path $ffmpegDir $exeName
-            if (Test-Path $src) {
-                Copy-Item $src (Join-Path $targetBin $exeName) -Force
-            }
-        }
-        Write-Host "Bundled FFmpeg binaries into $targetBin" -ForegroundColor Green
-    }
-    else {
-        Write-Warning "FFmpeg was not detected on this system; skipping -BundleFFmpeg."
-    }
+if ($IncludeRuntimes) {
+    & (Join-Path $RootDir "desktop\fetch-runtimes.ps1")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 $ExePath = Join-Path $DistDir "YTDown.exe"
@@ -79,4 +67,3 @@ else {
     Write-Error "Build completed without producing $ExePath."
     exit 1
 }
-

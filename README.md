@@ -33,7 +33,7 @@
 
 ## Desktop Highlights
 
-- **Standalone Native Windows Executable (`YTDown.exe`)** — Double-click to launch directly in a native Windows 10/11 window with a matching dark title bar, custom taskbar icon, and zero command-prompt window.
+- **100% Zero-Dependency Windows Installer (`YTDown-Setup-1.0.0.exe`)** — Bundles `YTDown.exe`, **FFmpeg**, **FFprobe**, and the **Deno** JS runtime so end users need **no Python, no FFmpeg, and no Node.js** installed — just run the setup wizard and download immediately.
 - **Hardware-Accelerated Glassmorphic UI** — Powered by Windows' native **Microsoft Edge WebView2 (Chromium)** runtime so every frosted glass blur (`backdrop-filter`), ambient animation, and real-time progress bar runs smoothly at 60 fps.
 - **Zero Port Conflicts & Clean Exit** — Runs the embedded FastAPI backend in-process on an automatically allocated localhost port and shuts down cleanly the moment you close the window.
 - **Native Windows Explorer Pickers** — Open **Settings** directly inside the app to choose your **Download Folder** and **YouTube `cookies.txt` file** using standard Windows Explorer dialogs.
@@ -118,15 +118,16 @@ YTDown/
 ├── LICENSE                                  # MIT License (Copyright 2026 Janindu Malshan)
 ├── README.md                                # Windows desktop app documentation & build guide
 ├── build-exe.ps1                            # One-command builder producing standalone dist\YTDown.exe
-├── build-installer.ps1                      # Compiles Windows Setup installer (dist\installer\YTDown-Setup-1.0.0.exe)
+├── build-installer.ps1                      # Compiles 100% zero-dependency Setup installer (YTDown + FFmpeg + Deno)
 ├── start.ps1                                # Development launcher (FastAPI hot-reload + Vite HMR)
 │
 ├── installer/                               # Windows Setup Installer definition
-│   └── YTDown.iss                           # Inno Setup 6 script (Start Menu, Desktop shortcut, Uninstaller)
+│   └── YTDown.iss                           # Inno Setup 6 script (YTDown.exe, FFmpeg, FFprobe, Deno, Uninstaller)
 │
 ├── desktop/                                 # Native Windows desktop wrapper & packaging config
 │   ├── main.py                              # PyWebView Edge WebView2 shell, dark titlebar & embedded Uvicorn
 │   ├── YTDown.spec                          # PyInstaller specification bundling UI, FastAPI, yt-dlp-ejs & WebView2
+│   ├── fetch-runtimes.ps1                   # Downloads & caches portable FFmpeg essentials, FFprobe & Deno
 │   ├── requirements.txt                     # Desktop runtime & packaging dependencies (PyWebView, PyInstaller, Pillow)
 │   ├── generate_icon.py                     # Generates multi-resolution Windows .ico brand asset
 │   └── assets/
@@ -234,23 +235,23 @@ This builds the optimized React bundle, embeds the custom Windows icon, and pack
 dist\YTDown.exe
 ```
 
-**Optional portable build with FFmpeg bundled alongside the `.exe`:**
+**Optional zero-dependency portable build (bundles FFmpeg, FFprobe & Deno in `dist\bin\`):**
 
 ```powershell
-.\build-exe.ps1 -BundleFFmpeg
+.\build-exe.ps1 -IncludeRuntimes
 ```
 
-This copies `ffmpeg.exe` and `ffprobe.exe` into `dist\bin\`, which `YTDown.exe` automatically detects at runtime.
+This downloads compact portable `ffmpeg.exe`, `ffprobe.exe`, and `deno.exe` into `dist\bin\`, which `YTDown.exe` automatically detects at runtime.
 
-### 4. Build the Windows Setup Installer (`YTDown-Setup-1.0.0.exe`)
+### 4. Build the 100% Zero-Dependency Windows Installer (`YTDown-Setup-1.0.0.exe`)
 
-To package `YTDown.exe` into a standard Windows installer wizard (with license screen, install folder picker, Start Menu & optional Desktop shortcuts, and Add/Remove Programs uninstaller):
+By default, `build-installer.ps1` packages `YTDown.exe` together with **FFmpeg essentials**, **FFprobe**, and **Deno** into a self-contained Windows Setup wizard (Start Menu & optional Desktop shortcuts, license screen, and Add/Remove Programs uninstaller) — **end users do not need to install Python, FFmpeg, or Node.js**:
 
 1. Install **Inno Setup 6**:
    ```powershell
    winget install --id JRSoftware.InnoSetup -e
    ```
-2. Compile the installer:
+2. Compile the self-contained installer:
    ```powershell
    .\build-installer.ps1
    ```
@@ -261,7 +262,10 @@ The setup executable is generated at:
 dist\installer\YTDown-Setup-1.0.0.exe
 ```
 
-*(Pass `-RebuildExe` to rebuild `YTDown.exe` first, or `-BundleFFmpeg` to include FFmpeg inside the setup package.)*
+Optional flags:
+- `-RebuildExe` — rebuilds `dist\YTDown.exe` before compiling the installer.
+- `-RefreshRuntimes` — re-downloads the latest portable FFmpeg & Deno binaries instead of reusing the `build\portable-bin\` cache.
+- `-Lite` — builds a smaller `YTDown-Setup-1.0.0-Lite.exe` without bundled FFmpeg/Deno.
 
 ---
 
